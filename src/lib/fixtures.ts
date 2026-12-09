@@ -64,7 +64,7 @@ export const PROPERTIES: Property[] = [
     mls: "X14230112",
     statusLabel: "For Sale",
     image: "/properties/piccadilly.jpg",
-    imageCredit: "Stock photo (Unsplash) — fictional listing for prototype",
+    imageCredit: "Mock listing photo for SigmaTour prototype",
     showingWindow: {
       startMinutes: 12 * 60,
       endMinutes: 15 * 60,
