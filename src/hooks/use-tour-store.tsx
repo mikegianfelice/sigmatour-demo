@@ -20,6 +20,7 @@ import type {
 } from "@/lib/types";
 import {
   clearState,
+  createGuidedDemoState,
   createInitialState,
   createTourRequestDraft,
   loadState,
@@ -476,8 +477,8 @@ export function TourStoreProvider({ children }: { children: ReactNode }) {
 
   const resetDemo = useCallback(() => {
     clearState();
-    memoryState = createInitialState();
-    setShowingOverrides(null);
+    memoryState = createGuidedDemoState();
+    saveState(memoryState);
     emit();
   }, []);
 

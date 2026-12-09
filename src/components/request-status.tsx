@@ -8,8 +8,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { useTourStore } from "@/hooks/use-tour-store";
-import { getProperty, STATUS_LABELS } from "@/lib/fixtures";
-import { formatDisplayDate, minutesToTimeLabel, timeStringToMinutes } from "@/lib/dates";
+import { getProperty, STATUS_LABELS, VERIFICATION_LABELS } from "@/lib/fixtures";
+import {
+  formatDisplayDate,
+  formatItineraryRange,
+  minutesToTimeLabel,
+  timeStringToMinutes,
+} from "@/lib/dates";
 import {
   confirmationStatusLabel,
   evaluateCanConfirm,
@@ -83,6 +88,16 @@ export function RequestStatus() {
       ?.map((s) => getProperty(s.propertyId)?.shortName)
       .filter(Boolean) ?? [];
 
+  const leftOut = req.selectedPropertyIds.filter(
+    (id) =>
+      !req.excludedPropertyIds.includes(id) &&
+      !req.separatelyScheduledIds.includes(id) &&
+      !itineraryIds.has(id) &&
+      !["unavailable", "agent_unavailable"].includes(
+        req.agentPropertyState[id]?.verification ?? ""
+      )
+  );
+
   const onAccept = () => {
     setAcceptError(null);
     const outsideIds = outsideStops.map((s) => s.propertyId);
@@ -111,10 +126,37 @@ export function RequestStatus() {
       return;
     }
     setChangeAck(
-      "Your change request was recorded. The agent can see your note in the workspace."
+      "Change request saved. Open Agent view so they can revise the proposal."
     );
     setChangeNote("");
   };
+
+  let nextStepTitle = "Next step";
+  let nextStepBody = "";
+  if (req.status === "confirmed") {
+    nextStepTitle = "Tour confirmed";
+    nextStepBody = partial
+      ? "This is a partial confirmation for the homes in the accepted itinerary."
+      : "You’re done for this demo path. Use Reset in the demo bar to try again.";
+  } else if (!hasProposal) {
+    nextStepTitle = "Next: open Agent view";
+    nextStepBody =
+      "Your request is waiting for an itinerary. Click Open Agent workspace, then Check availability & send itinerary.";
+  } else if (!acceptEnabled) {
+    nextStepTitle = "Next: finish agent checks";
+    nextStepBody =
+      unresolved.length > 0
+        ? `Accept is paused because ${unresolved.length} stop${unresolved.length === 1 ? " still needs" : "s still need"} approval. Open Agent view, mark those homes Available (or send a revised proposal), then return here.`
+        : "Accept is paused until outside-hours exceptions are accepted or the agent revises the proposal.";
+  } else {
+    nextStepTitle = "Next: accept the proposal";
+    nextStepBody =
+      leftOut.length > 0
+        ? `You can accept now. Homes not in this itinerary (${leftOut
+            .map((id) => getProperty(id)?.shortName)
+            .join(", ")}) stay for a separate decision — confirmation will be marked partial.`
+        : "Review the times below, then Accept proposed itinerary.";
+  }
 
   return (
     <section className="mx-auto max-w-3xl px-4 py-6" data-testid="request-status">
@@ -135,7 +177,7 @@ export function RequestStatus() {
           onClick={() => setView("agent")}
           data-testid="switch-to-agent"
         >
-          Open agent workspace
+          Open Agent workspace
         </Button>
       </div>
 
@@ -149,8 +191,16 @@ export function RequestStatus() {
         </Badge>
       </div>
       <p className="mt-1 text-sm text-muted-foreground">
-        Request ID {req.id} · Updated {new Date(req.updatedAt).toLocaleString()}
+        Updated {new Date(req.updatedAt).toLocaleString()}
       </p>
+
+      <Alert
+        className="mt-4 border-hs-teal/40 bg-hs-teal-soft"
+        data-testid="buyer-next-step"
+      >
+        <AlertTitle>{nextStepTitle}</AlertTitle>
+        <AlertDescription>{nextStepBody}</AlertDescription>
+      </Alert>
 
       {req.status === "confirmed" ? (
         <Alert
@@ -158,28 +208,25 @@ export function RequestStatus() {
           data-testid="confirmed-banner"
         >
           <AlertTitle>
-            {partial
-              ? "Confirmed (partial) — simulated"
-              : "Confirmed — simulated"}
+            {partial ? "Confirmed (partial)" : "Confirmed"}
           </AlertTitle>
           <AlertDescription>
             {partial
-              ? `Confirmed for the homes included in the accepted itinerary${
+              ? `Confirmed for ${
                   includedAddresses.length
-                    ? ` (${includedAddresses.join(", ")})`
-                    : ""
-                }. Some selected homes were excluded, unavailable, or left for a separate decision.`
-              : "Buyer accepted the proposed itinerary."}{" "}
-            Status updates stay in this browser only — no real notifications are
-            sent.
+                    ? includedAddresses.join(", ")
+                    : "the homes in the accepted itinerary"
+                }. Other selected homes were left for a separate decision.`
+              : "You accepted the proposed itinerary."}{" "}
+            Nothing was sent outside this browser.
           </AlertDescription>
         </Alert>
       ) : (
         <Alert className="mt-4 border-border" data-testid="request-pending-banner">
-          <AlertTitle>Still a request until confirmed</AlertTitle>
+          <AlertTitle>Not confirmed yet</AlertTitle>
           <AlertDescription>
-            Status updates are simulated in this browser and shared with the Agent
-            view. No real notifications are sent.
+            This stays a request until you accept a proposal. Updates are shared
+            with Agent view in this browser only.
           </AlertDescription>
         </Alert>
       )}
@@ -208,7 +255,7 @@ export function RequestStatus() {
                 <li key={id} className="flex flex-wrap items-center gap-2">
                   <span>{p?.address}</span>
                   <Badge variant="secondary" className="text-[10px]">
-                    {v.replaceAll("_", " ")}
+                    {VERIFICATION_LABELS[v] ?? v}
                   </Badge>
                 </li>
               );
@@ -238,7 +285,7 @@ export function RequestStatus() {
           className="mt-4 rounded-xl border border-hs-teal/30 bg-hs-teal-soft p-4"
           data-testid="proposed-itinerary"
         >
-          <h2 className="font-semibold">Proposed itinerary from agent</h2>
+          <h2 className="font-semibold">Proposed itinerary</h2>
           <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm">
             {req.proposedItinerary!.map((stop) => {
               const p = getProperty(stop.propertyId);
@@ -250,11 +297,11 @@ export function RequestStatus() {
                   <span className="font-medium">{p?.address}</span>
                   {outside ? (
                     <Badge variant="secondary" className="ml-2 text-[10px]">
-                      Outside your window
+                      Outside your hours
                     </Badge>
                   ) : null}
                   <br />
-                  {stop.proposedStart} – {stop.proposedEnd}
+                  {formatItineraryRange(stop.proposedStart, stop.proposedEnd)}
                   {stop.notes ? ` · ${stop.notes}` : ""}
                 </li>
               );
@@ -262,9 +309,12 @@ export function RequestStatus() {
           </ol>
 
           {unresolved.length > 0 && req.status !== "confirmed" ? (
-            <p className="mt-3 text-xs text-amber-800">
-              Final confirmation is disabled until required showing approvals are
-              resolved ({unresolved.length} pending).
+            <p className="mt-3 text-xs text-amber-900" data-testid="pending-approval-hint">
+              Accept is paused until required approvals are finished (
+              {unresolved
+                .map(([id]) => getProperty(id)?.shortName)
+                .join(", ")}
+              ). Open Agent workspace to update those homes, then return here.
             </p>
           ) : null}
 
@@ -319,7 +369,7 @@ export function RequestStatus() {
                   data-testid="change-request-note"
                   value={changeNote}
                   onChange={(e) => setChangeNote(e.target.value)}
-                  placeholder="What should change? e.g. Drop Princess, or propose Sunday instead."
+                  placeholder="What should change? e.g. Drop Princess, or try Sunday instead."
                   rows={2}
                 />
                 <Button
@@ -349,10 +399,13 @@ export function RequestStatus() {
           ) : null}
         </div>
       ) : (
-        <p className="mt-4 text-sm text-muted-foreground">
-          Waiting for the agent to review and propose an itinerary. Switch to
-          Agent view to continue the demo.
-        </p>
+        <Alert className="mt-4 border-amber-200 bg-amber-50" data-testid="waiting-for-agent">
+          <AlertTitle>Waiting for an itinerary</AlertTitle>
+          <AlertDescription>
+            Open Agent workspace (button above), then press{" "}
+            <span className="font-medium">Check availability &amp; send itinerary</span>.
+          </AlertDescription>
+        </Alert>
       )}
 
       {req.status !== "cancelled" && req.status !== "confirmed" ? (
@@ -372,7 +425,7 @@ export function RequestStatus() {
         <Alert className="mt-4" variant="destructive">
           <AlertTitle>Cancelled</AlertTitle>
           <AlertDescription>
-            This simulated request was cancelled. Use Reset Demo to start over.
+            This request was cancelled. Use Reset in the demo bar to start over.
           </AlertDescription>
         </Alert>
       ) : null}

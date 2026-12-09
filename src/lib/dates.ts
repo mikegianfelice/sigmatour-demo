@@ -71,3 +71,34 @@ export function weekdayName(dateStr: string): string {
     return "";
   }
 }
+
+/**
+ * Turn "2026-12-12 10:00 AM" + "2026-12-12 10:30 AM" into
+ * "Sat, Dec 12 · 10:00–10:30 AM" for customer-facing UI.
+ */
+export function formatItineraryRange(
+  proposedStart: string,
+  proposedEnd: string
+): string {
+  const startMatch = proposedStart.match(
+    /^(\d{4}-\d{2}-\d{2})\s+(.+)$/
+  );
+  const endMatch = proposedEnd.match(/^(\d{4}-\d{2}-\d{2})\s+(.+)$/);
+  if (!startMatch || !endMatch) {
+    return `${proposedStart} – ${proposedEnd}`;
+  }
+  const dateLabel = formatDisplayDate(startMatch[1]);
+  const startTime = startMatch[2].trim();
+  const endTime = endMatch[2].trim();
+  const startPeriod = startTime.match(/\s*(AM|PM)$/i)?.[1];
+  const endPeriod = endTime.match(/\s*(AM|PM)$/i)?.[1];
+  if (
+    startPeriod &&
+    endPeriod &&
+    startPeriod.toUpperCase() === endPeriod.toUpperCase()
+  ) {
+    const startClock = startTime.replace(/\s*(AM|PM)$/i, "");
+    return `${dateLabel} · ${startClock}–${endTime}`;
+  }
+  return `${dateLabel} · ${startTime} – ${endTime}`;
+}

@@ -1,5 +1,9 @@
 import type { AppState } from "./types";
-import { createInitialState, createTourRequestDraft } from "./storage";
+import {
+  createGuidedDemoState,
+  createInitialState,
+  createTourRequestDraft,
+} from "./storage";
 import {
   ALL_COMPATIBLE_SHOWING_OVERRIDES,
   getDefaultPreferences,
@@ -19,6 +23,7 @@ function withOverrides(state: AppState): AppState {
   return state;
 }
 
+/** Interview exception: Princess after 5 PM + Strand unverified. */
 function applyConflictSaturday(): AppState {
   const base = createInitialState();
   return withOverrides({
@@ -43,27 +48,19 @@ function applyConflictSaturday(): AppState {
 
 export const DEMO_SCENARIOS: DemoScenario[] = [
   {
-    id: "conflict_default",
-    label: "Saturday 10–4 (conflicts)",
+    id: "default_all_fit",
+    label: "Saturday 10–4 (recommended)",
     description:
-      "Default interview path: Salisbury & Piccadilly fit, Princess after 5 PM conflicts, Strand unverified.",
-    apply: applyConflictSaturday,
-  },
-  {
-    id: "happy_path",
-    label: "Saturday 10–4 (legacy alias)",
-    description:
-      "Alias of the conflict sample — kept so existing demos and deep links still work.",
+      "Guided path: all four homes fit Saturday 10 AM–4 PM — reaches confirmation without extra steps.",
     apply: () => {
-      const state = applyConflictSaturday();
-      return { ...state, demoScenario: "happy_path" };
+      const state = createGuidedDemoState();
+      return { ...state, buyerStep: "preferences" };
     },
   },
   {
     id: "all_compatible",
     label: "Saturday 10–4 (all fit)",
-    description:
-      "All four homes have mock windows inside Saturday 10 AM–4 PM — no Princess conflict.",
+    description: "Alias of the recommended path.",
     apply: () => {
       const base = createInitialState();
       return withOverrides({
@@ -87,8 +84,24 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
     },
   },
   {
+    id: "conflict_default",
+    label: "Saturday 10–4 (conflicts)",
+    description:
+      "Interview exception: Princess after 5 PM conflicts; Strand needs seller approval. Partial confirmation only.",
+    apply: applyConflictSaturday,
+  },
+  {
+    id: "happy_path",
+    label: "Saturday 10–4 (legacy alias)",
+    description: "Alias of the conflict sample.",
+    apply: () => {
+      const state = applyConflictSaturday();
+      return { ...state, demoScenario: "happy_path" };
+    },
+  },
+  {
     id: "early_morning",
-    label: "2 AM request",
+    label: "Edge case: 2 AM window",
     description: "Triggers typical-hours soft guardrail warning.",
     apply: () => {
       const base = createInitialState();
@@ -108,31 +121,18 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
   },
   {
     id: "requested",
-    label: "Submitted request",
+    label: "Jump: submitted request",
     description: "Jumps to a request already submitted for agent review.",
     apply: () => {
-      const base = createInitialState();
-      const preferences = {
-        ...getDefaultPreferences(),
-        earliestTime: "10:00",
-        latestTime: "16:00",
-        priorityPropertyId: "salisbury" as string | null,
-        instructions: "Please try to keep Salisbury first if possible.",
-      };
-      const selectedPropertyIds = [
-        "salisbury",
-        "piccadilly",
-        "princess",
-        "strand",
-      ];
+      const base = createGuidedDemoState();
+      const preferences = base.preferences;
+      const selectedPropertyIds = [...base.selectedPropertyIds];
       const now = new Date().toISOString();
       const tourRequest = createTourRequestDraft({
         selectedPropertyIds,
         preferences,
         status: "requested",
-        conflictResolutions: [
-          { propertyId: "princess", action: "keep_for_agent" },
-        ],
+        conflictResolutions: [],
         separatelyScheduledIds: [],
         provisionalOrder: ["salisbury", "piccadilly", "princess", "strand"],
         submissionKey: "demo-submitted",
@@ -140,13 +140,10 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
       });
       return withOverrides({
         ...base,
-        selectedPropertyIds,
-        preferences,
-        conflictResolutions: tourRequest.conflictResolutions,
+        conflictResolutions: [],
         tourRequest,
         buyerStep: "status",
         demoScenario: "requested",
-        showingOverrides: null,
       });
     },
   },

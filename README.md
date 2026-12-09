@@ -8,30 +8,29 @@ HouseSigma Builder Challenge prototype: turn multiple watched properties into on
 
 ## Try it (~2 minutes)
 
-1. **Select all** → **Request a Tour** (or load **Saturday 10–4 (conflicts)** / **Saturday 10–4 (all fit)** from Sample scenario)
-2. Optional: paste `I can see these homes Saturday between 10 and 4, but Salisbury is my favourite.` → **Parse expression**
-3. Review feasibility — default path: Salisbury & Piccadilly compatible, Princess conflicts, Strand unverified
-4. Submit the request
-5. Switch to **Agent** → apply mock verifications → send itinerary (outside-window homes stay conflicts, not “verified available”)
-6. Switch to **Buyer** → accept (partial if some homes excluded) or request changes with a note
-7. Use **Reset Demo** anytime
+1. On load, four homes are selected and **Request a Tour** is visible in the hero — click it
+2. Continue through feasibility → review → submit
+3. Open **Agent** → **Check availability & send itinerary**
+4. Return to **Buyer** → **Accept proposed itinerary**
+5. Optional: demo bar → **Saturday 10–4 (conflicts)** for the Princess/Strand exception interview path
+6. Use **Reset** anytime
 
 ## How it works
 
 - Buyer multi-selects watched homes and submits one tour request (not four separate leads)
-- Deterministic availability checks against mock fixtures; soft 8 AM–9 PM guardrail
-- Outside-window showings are never treated as verified for the buyer’s window unless the buyer explicitly accepts that exception
+- Default demo path uses Saturday 10–4 windows where all four homes fit, so an unguided click-through reaches confirmation
+- Outside-window showings are never treated as available for the buyer’s window unless the buyer explicitly accepts that exception
 - Buyer / Agent views share state in the same browser via `localStorage`
 - Agent workspace is a conceptual handoff into existing ops tools — not a CRM rebuild
 
-| Property | Default mock showing window |
-| --- | --- |
-| 449 Salisbury St | 10 AM–12 PM |
-| 665 Piccadilly St | 12 PM–3 PM |
-| 1178 Princess Ave | After 5 PM (conflicts with Saturday 10–4) |
-| 760 Strand St | Unknown — seller approval required |
+| Property | Base fixture window | Default demo override |
+| --- | --- | --- |
+| 449 Salisbury St | 10 AM–12 PM | (same) |
+| 665 Piccadilly St | 12 PM–3 PM | (same) |
+| 1178 Princess Ave | After 5 PM | 3–4 PM on the recommended path |
+| 760 Strand St | Unknown | 1:30–3 PM on the recommended path |
 
-The **Saturday 10–4 (all fit)** sample overrides Princess to 3–4 PM and Strand to 1:30–3 PM so all four homes can be discussed inside the buyer window.
+The **Saturday 10–4 (conflicts)** sample restores Princess after 5 PM and unverified Strand for interview exception demos.
 
 ## Deploy
 

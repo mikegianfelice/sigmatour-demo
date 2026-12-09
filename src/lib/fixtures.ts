@@ -185,10 +185,20 @@ export const STATUS_LABELS: Record<string, string> = {
   draft: "Draft",
   requested: "Requested",
   under_review: "Under review",
-  changes_proposed: "Changes proposed",
+  changes_proposed: "Proposal ready",
   confirmed: "Confirmed",
   confirmed_partial: "Confirmed (partial)",
   cancelled: "Cancelled",
+};
+
+/** Plain-language labels for agent verification states (buyer + agent UI). */
+export const VERIFICATION_LABELS: Record<string, string> = {
+  pending: "Awaiting check",
+  verified_available: "Available",
+  outside_buyer_window: "Outside your hours",
+  seller_approval_needed: "Needs seller approval",
+  agent_unavailable: "Agent unavailable",
+  unavailable: "Unavailable",
 };
 
 export const CONFLICT_ACTION_LABELS: Record<ConflictAction, string> = {

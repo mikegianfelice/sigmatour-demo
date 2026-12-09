@@ -14,6 +14,13 @@ import { DEMO_SCENARIOS } from "@/lib/scenarios";
 import { STATUS_LABELS } from "@/lib/fixtures";
 import { confirmationStatusLabel } from "@/lib/confirmation";
 
+const SCENARIO_MENU_IDS = [
+  "default_all_fit",
+  "conflict_default",
+  "early_morning",
+  "requested",
+];
+
 export function AppHeader() {
   const { state, setView, resetDemo, applyScenario } = useTourStore();
   const headerStatusKey = state.tourRequest
@@ -72,65 +79,35 @@ export function AppHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <div className="hidden items-center rounded-full bg-white/15 p-0.5 text-xs sm:flex">
-            <button
-              type="button"
-              onClick={() => setView("buyer")}
-              className={`rounded-full px-3 py-1 font-medium transition ${
-                state.view === "buyer"
-                  ? "bg-white text-hs-teal-dark"
-                  : "text-white/90 hover:bg-white/10"
-              }`}
-            >
-              Buyer
-            </button>
-            <button
-              type="button"
-              onClick={() => setView("agent")}
-              className={`rounded-full px-3 py-1 font-medium transition ${
-                state.view === "agent"
-                  ? "bg-white text-hs-teal-dark"
-                  : "text-white/90 hover:bg-white/10"
-              }`}
-            >
-              Agent
-            </button>
+          <div className="hidden items-center gap-1.5 sm:flex">
+            <span className="text-[10px] uppercase tracking-wide text-white/70">
+              View
+            </span>
+            <div className="flex items-center rounded-full bg-white/15 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setView("buyer")}
+                className={`rounded-full px-3 py-1 font-medium transition ${
+                  state.view === "buyer"
+                    ? "bg-white text-hs-teal-dark"
+                    : "text-white/90 hover:bg-white/10"
+                }`}
+              >
+                Buyer
+              </button>
+              <button
+                type="button"
+                onClick={() => setView("agent")}
+                className={`rounded-full px-3 py-1 font-medium transition ${
+                  state.view === "agent"
+                    ? "bg-white text-hs-teal-dark"
+                    : "text-white/90 hover:bg-white/10"
+                }`}
+              >
+                Agent
+              </button>
+            </div>
           </div>
-
-          <Select
-            onValueChange={(v) => {
-              if (v) applyScenario(v);
-            }}
-          >
-            <SelectTrigger
-              size="sm"
-              className="h-8 w-[132px] border-white/30 bg-white/10 text-xs text-white sm:w-[150px]"
-              aria-label="Load sample scenario"
-              data-testid="sample-scenario"
-            >
-              <SelectValue placeholder="Scenario" />
-            </SelectTrigger>
-            <SelectContent>
-              {DEMO_SCENARIOS.filter((s) => s.id !== "happy_path").map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={resetDemo}
-            aria-label="Reset Demo"
-            data-testid="reset-demo"
-            className="h-8 border-white/40 bg-white/10 text-xs text-white hover:bg-white hover:text-hs-teal-dark"
-          >
-            <RotateCcw className="size-3.5" />
-            <span className="hidden sm:inline">Reset Demo</span>
-          </Button>
 
           <div className="hidden items-center gap-1.5 text-xs md:flex">
             <User className="size-3.5" />
@@ -143,6 +120,57 @@ export function AppHeader() {
                 {STATUS_LABELS[headerStatusKey] ?? headerStatusKey}
               </span>
             ) : null}
+          </div>
+        </div>
+      </div>
+
+      {/* Demo-only controls — visually secondary */}
+      <div
+        className="border-t border-white/15 bg-black/10"
+        data-testid="demo-controls"
+      >
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[11px] leading-snug text-white/80 sm:text-xs">
+            <span className="font-semibold text-white/95">Try first:</span>{" "}
+            Request a Tour → continue → open Agent → send itinerary → return to
+            Buyer to accept.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              onValueChange={(v) => {
+                if (v) applyScenario(v);
+              }}
+            >
+              <SelectTrigger
+                size="sm"
+                className="h-7 w-[168px] border-white/20 bg-transparent text-[11px] text-white/90"
+                aria-label="Load sample scenario"
+                data-testid="sample-scenario"
+              >
+                <SelectValue placeholder="More sample paths" />
+              </SelectTrigger>
+              <SelectContent>
+                {DEMO_SCENARIOS.filter((s) =>
+                  SCENARIO_MENU_IDS.includes(s.id)
+                ).map((s) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    {s.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={resetDemo}
+              aria-label="Reset Demo"
+              data-testid="reset-demo"
+              className="h-7 px-2 text-[11px] text-white/85 hover:bg-white/10 hover:text-white"
+            >
+              <RotateCcw className="size-3" />
+              Reset
+            </Button>
           </div>
         </div>
       </div>

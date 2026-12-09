@@ -9,6 +9,7 @@ import type {
 import { getProperty } from "./fixtures";
 import { minutesToTimeLabel, timeStringToMinutes } from "./dates";
 
+
 /**
  * Parse "YYYY-MM-DD h:mm AM/PM" (or 24h) from an itinerary stop label.
  * Returns minutes from midnight, or NaN if unparseable.
@@ -193,7 +194,7 @@ export function coerceVerificationForBuyerWindow(
     verification: "outside_buyer_window" as AgentVerification,
     notes:
       patch.notes ??
-      `Not verified for buyer window — mock showing ${property.showingWindow.label} is outside ${windowLabel}. Keep as conflict or propose an alternative the buyer must accept.`,
+      `Showing window ${property.showingWindow.label} is outside ${windowLabel}. Not marked available unless the buyer accepts an exception.`,
   };
 }
 

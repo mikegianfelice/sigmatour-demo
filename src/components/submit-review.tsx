@@ -88,8 +88,8 @@ export function SubmitReview() {
       <Alert className="mt-3 border-hs-teal/30 bg-hs-teal-soft">
         <AlertTitle>This is a viewing request — not a confirmed appointment</AlertTitle>
         <AlertDescription>
-          Submission stores one simulated structured tour request in this
-          browser only. No messages are sent to brokerages or agents.
+          Submitting creates one structured tour request in this browser. Next
+          you&apos;ll open Agent view to propose times, then return here to accept.
         </AlertDescription>
       </Alert>
 

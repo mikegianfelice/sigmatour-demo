@@ -1,11 +1,12 @@
 import type { AppState, TourRequest } from "./types";
 import {
+  ALL_COMPATIBLE_SHOWING_OVERRIDES,
   CUSTOMER,
   getDefaultPreferences,
   setShowingOverrides,
 } from "./fixtures";
 
-export const STORAGE_KEY = "sigmatour:v1";
+export const STORAGE_KEY = "sigmatour:v2";
 
 export function createInitialState(): AppState {
   return {
@@ -20,13 +21,35 @@ export function createInitialState(): AppState {
   };
 }
 
+/** Opening demo state: four homes selected, Saturday 10–4, all windows fit. */
+export function createGuidedDemoState(): AppState {
+  const base = createInitialState();
+  const state: AppState = {
+    ...base,
+    selectedPropertyIds: ["salisbury", "piccadilly", "princess", "strand"],
+    preferences: {
+      ...getDefaultPreferences(),
+      earliestTime: "10:00",
+      latestTime: "16:00",
+      priorityPropertyId: "salisbury",
+      instructions:
+        "I can see these homes Saturday between 10 and 4, but Salisbury is my favourite.",
+      naturalLanguageInput:
+        "I can see these homes Saturday between 10 and 4, but Salisbury is my favourite.",
+    },
+    demoScenario: "default_all_fit",
+    showingOverrides: { ...ALL_COMPATIBLE_SHOWING_OVERRIDES },
+  };
+  setShowingOverrides(state.showingOverrides);
+  return state;
+}
+
 export function loadState(): AppState {
   if (typeof window === "undefined") return createInitialState();
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      setShowingOverrides(null);
-      return createInitialState();
+      return createGuidedDemoState();
     }
     const parsed = JSON.parse(raw) as AppState;
     const state: AppState = {
