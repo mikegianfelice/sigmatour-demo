@@ -8,7 +8,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { useTourStore } from "@/hooks/use-tour-store";
-import { getProperty, STATUS_LABELS, VERIFICATION_LABELS } from "@/lib/fixtures";
+import { getProperty, STATUS_LABELS } from "@/lib/fixtures";
+import { verificationDisplayLabel } from "@/lib/confirmation";
 import {
   formatDisplayDate,
   formatItineraryRange,
@@ -79,7 +80,8 @@ export function RequestStatus() {
   const unresolved = Object.entries(req.agentPropertyState).filter(
     ([id, v]) =>
       itineraryIds.has(id) &&
-      ["pending", "seller_approval_needed"].includes(v.verification)
+      (v.verification === "pending" ||
+        (v.verification === "available" && v.proposedStartMinutes == null))
   );
   const statusKey = confirmationStatusLabel(req);
   const partial = req.status === "confirmed" && isPartialConfirmation(req);
@@ -93,9 +95,7 @@ export function RequestStatus() {
       !req.excludedPropertyIds.includes(id) &&
       !req.separatelyScheduledIds.includes(id) &&
       !itineraryIds.has(id) &&
-      !["unavailable", "agent_unavailable"].includes(
-        req.agentPropertyState[id]?.verification ?? ""
-      )
+      req.agentPropertyState[id]?.verification !== "unavailable"
   );
 
   const onAccept = () => {
@@ -250,12 +250,16 @@ export function RequestStatus() {
           <ul className="mt-1 space-y-1 text-sm">
             {req.selectedPropertyIds.map((id) => {
               const p = getProperty(id);
-              const v = req.agentPropertyState[id]?.verification ?? "pending";
+              const row = req.agentPropertyState[id];
               return (
                 <li key={id} className="flex flex-wrap items-center gap-2">
                   <span>{p?.address}</span>
-                  <Badge variant="secondary" className="text-[10px]">
-                    {VERIFICATION_LABELS[v] ?? v}
+                  <Badge
+                    variant="secondary"
+                    className="text-[10px]"
+                    data-testid={`buyer-verify-${id}`}
+                  >
+                    {verificationDisplayLabel(row)}
                   </Badge>
                 </li>
               );

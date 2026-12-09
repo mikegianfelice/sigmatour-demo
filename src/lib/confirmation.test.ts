@@ -1,13 +1,14 @@
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import {
   canMarkVerifiedAvailable,
-  coerceVerificationForBuyerWindow,
+  coerceAvailabilityPatch,
   confirmationStatusLabel,
   evaluateCanConfirm,
   isPartialConfirmation,
   itineraryStopWithinBuyerWindow,
   parseProposedTimeMinutes,
   propertyOverlapsBuyerWindow,
+  verificationDisplayLabel,
 } from "./confirmation";
 import { buildMockVerificationMap } from "./demo-path";
 import {
@@ -65,8 +66,14 @@ describe("outside-window confirmation rules", () => {
       preferences: saturdayPrefs,
       status: "changes_proposed",
       agentPropertyState: {
-        salisbury: { verification: "verified_available" },
-        princess: { verification: "verified_available" },
+        salisbury: {
+          verification: "available",
+          proposedStartMinutes: 10 * 60,
+        },
+        princess: {
+          verification: "available",
+          proposedStartMinutes: 17 * 60,
+        },
       },
       proposedItinerary: [
         {
@@ -92,19 +99,19 @@ describe("outside-window confirmation rules", () => {
     ).toBe(true);
   });
 
-  it("blocks confirmation while verification is outside_buyer_window without exception", () => {
+  it("blocks confirmation while a stop is still pending", () => {
     const req = createTourRequestDraft({
-      selectedPropertyIds: ["princess"],
+      selectedPropertyIds: ["salisbury"],
       preferences: saturdayPrefs,
       status: "changes_proposed",
       agentPropertyState: {
-        princess: { verification: "outside_buyer_window" },
+        salisbury: { verification: "pending" },
       },
       proposedItinerary: [
         {
-          propertyId: "princess",
-          proposedStart: "2026-12-12 5:00 PM",
-          proposedEnd: "2026-12-12 5:30 PM",
+          propertyId: "salisbury",
+          proposedStart: "2026-12-12 10:00 AM",
+          proposedEnd: "2026-12-12 10:30 AM",
           travelFromPreviousMinutes: null,
           notes: "",
         },
@@ -113,15 +120,24 @@ describe("outside-window confirmation rules", () => {
     expect(evaluateCanConfirm(req).ok).toBe(false);
   });
 
-  it("allows confirmation for in-window stops only", () => {
+  it("allows confirmation for in-window available stops only", () => {
     const req = createTourRequestDraft({
       selectedPropertyIds: ["salisbury", "piccadilly", "princess"],
       preferences: saturdayPrefs,
       status: "changes_proposed",
       agentPropertyState: {
-        salisbury: { verification: "verified_available" },
-        piccadilly: { verification: "verified_available" },
-        princess: { verification: "outside_buyer_window" },
+        salisbury: {
+          verification: "available",
+          proposedStartMinutes: 10 * 60,
+        },
+        piccadilly: {
+          verification: "available",
+          proposedStartMinutes: 12 * 60,
+        },
+        princess: {
+          verification: "unavailable",
+          unavailableReason: "outside_buyer_hours",
+        },
       },
       proposedItinerary: [
         {
@@ -155,10 +171,22 @@ describe("partial confirmation label", () => {
       excludedPropertyIds: [],
       separatelyScheduledIds: [],
       agentPropertyState: {
-        salisbury: { verification: "verified_available" },
-        piccadilly: { verification: "verified_available" },
-        princess: { verification: "outside_buyer_window" },
-        strand: { verification: "unavailable" },
+        salisbury: {
+          verification: "available",
+          proposedStartMinutes: 10 * 60,
+        },
+        piccadilly: {
+          verification: "available",
+          proposedStartMinutes: 12 * 60,
+        },
+        princess: {
+          verification: "unavailable",
+          unavailableReason: "outside_buyer_hours",
+        },
+        strand: {
+          verification: "unavailable",
+          unavailableReason: "seller_declined",
+        },
       },
       proposedItinerary: [
         {
@@ -184,8 +212,14 @@ describe("partial confirmation label", () => {
       status: "confirmed",
       buyerAcceptedPartial: false,
       agentPropertyState: {
-        salisbury: { verification: "verified_available" },
-        piccadilly: { verification: "verified_available" },
+        salisbury: {
+          verification: "available",
+          proposedStartMinutes: 10 * 60,
+        },
+        piccadilly: {
+          verification: "available",
+          proposedStartMinutes: 12 * 60,
+        },
       },
       proposedItinerary: [
         {
@@ -223,11 +257,32 @@ describe("all-compatible scenario overrides", () => {
   });
 });
 
-describe("buildMockVerificationMap preserves explicit agent choices", () => {
+describe("buildMockVerificationMap", () => {
   beforeEach(() => setShowingOverrides(null));
   afterEach(() => setShowingOverrides(null));
 
-  it("keeps Strand verified_available instead of resetting seller approval", () => {
+  it("marks conflict Princess unavailable and Strand waiting on seller", () => {
+    const req = createTourRequestDraft({
+      selectedPropertyIds: ["salisbury", "piccadilly", "princess", "strand"],
+      preferences: saturdayPrefs,
+      status: "under_review",
+      agentPropertyState: {
+        salisbury: { verification: "pending" },
+        piccadilly: { verification: "pending" },
+        princess: { verification: "pending" },
+        strand: { verification: "pending" },
+      },
+    });
+    const map = buildMockVerificationMap(req);
+    expect(map.salisbury?.verification).toBe("available");
+    expect(map.salisbury?.proposedStartMinutes).toBeTypeOf("number");
+    expect(map.princess?.verification).toBe("unavailable");
+    expect(map.princess?.unavailableReason).toBe("outside_buyer_hours");
+    expect(map.strand?.verification).toBe("pending");
+    expect(map.strand?.waitingOnSellerApproval).toBe(true);
+  });
+
+  it("preserves explicit Strand unavailable seller declined", () => {
     const req = createTourRequestDraft({
       selectedPropertyIds: ["salisbury", "strand"],
       preferences: saturdayPrefs,
@@ -235,65 +290,84 @@ describe("buildMockVerificationMap preserves explicit agent choices", () => {
       agentPropertyState: {
         salisbury: { verification: "pending" },
         strand: {
-          verification: "verified_available",
-          notes: "Availability confirmed for this proposal.",
+          verification: "unavailable",
+          unavailableReason: "seller_declined",
         },
       },
     });
     const map = buildMockVerificationMap(req);
-    expect(map.strand?.verification).toBe("verified_available");
-    expect(map.strand?.notes).toMatch(/Availability confirmed/i);
-    expect(map.salisbury?.verification).toBe("verified_available");
+    expect(map.strand?.verification).toBe("unavailable");
+    expect(map.strand?.unavailableReason).toBe("seller_declined");
+    expect(map.salisbury?.verification).toBe("available");
   });
 
-  it("still coerces outside-window verified_available without buyer exception", () => {
+  it("coerces Available Princess without a fitting slot to unavailable", () => {
     const req = createTourRequestDraft({
       selectedPropertyIds: ["princess"],
       preferences: saturdayPrefs,
       status: "under_review",
       agentPropertyState: {
-        princess: { verification: "verified_available" },
+        princess: {
+          verification: "available",
+          proposedStartMinutes: 17 * 60,
+        },
       },
     });
     const map = buildMockVerificationMap(req);
-    expect(map.princess?.verification).toBe("outside_buyer_window");
+    expect(map.princess?.verification).toBe("unavailable");
+    expect(map.princess?.unavailableReason).toBe("outside_buyer_hours");
   });
 });
 
-describe("coerceVerificationForBuyerWindow", () => {
+describe("coerceAvailabilityPatch", () => {
   beforeEach(() => setShowingOverrides(null));
   afterEach(() => setShowingOverrides(null));
 
-  it("rejects verified_available for Princess on Saturday 10–4", () => {
+  it("refuses Available for Princess on Saturday 10–4", () => {
     expect(canMarkVerifiedAvailable("princess", saturdayPrefs)).toBe(false);
-    const coerced = coerceVerificationForBuyerWindow(
+    const coerced = coerceAvailabilityPatch(
       "princess",
-      { verification: "verified_available" },
-      saturdayPrefs
-    );
-    expect(coerced.verification).toBe("outside_buyer_window");
-  });
-
-  it("allows verified_available after buyer accepts the exception", () => {
-    expect(
-      canMarkVerifiedAvailable("princess", saturdayPrefs, ["princess"])
-    ).toBe(true);
-    const coerced = coerceVerificationForBuyerWindow(
-      "princess",
-      { verification: "verified_available" },
+      { verification: "available" },
       saturdayPrefs,
-      ["princess"]
+      { verification: "pending" },
+      {}
     );
-    expect(coerced.verification).toBe("verified_available");
+    expect(coerced.verification).toBe("unavailable");
+    expect(coerced.unavailableReason).toBe("outside_buyer_hours");
   });
 
-  it("allows verified_available for unknown Strand showings", () => {
-    expect(canMarkVerifiedAvailable("strand", saturdayPrefs)).toBe(true);
-    const coerced = coerceVerificationForBuyerWindow(
-      "strand",
-      { verification: "verified_available" },
-      saturdayPrefs
+  it("assigns a start time when marking Salisbury available", () => {
+    const coerced = coerceAvailabilityPatch(
+      "salisbury",
+      { verification: "available" },
+      saturdayPrefs,
+      { verification: "pending" },
+      {}
     );
-    expect(coerced.verification).toBe("verified_available");
+    expect(coerced.verification).toBe("available");
+    expect(coerced.proposedStartMinutes).toBe(10 * 60);
+  });
+});
+
+describe("verificationDisplayLabel", () => {
+  it("shows unavailable reasons and waiting-on-seller", () => {
+    expect(
+      verificationDisplayLabel({
+        verification: "unavailable",
+        unavailableReason: "outside_buyer_hours",
+      })
+    ).toMatch(/Outside your hours/i);
+    expect(
+      verificationDisplayLabel({
+        verification: "unavailable",
+        unavailableReason: "seller_declined",
+      })
+    ).toMatch(/Seller declined/i);
+    expect(
+      verificationDisplayLabel({
+        verification: "pending",
+        waitingOnSellerApproval: true,
+      })
+    ).toMatch(/Waiting on seller/i);
   });
 });

@@ -30,7 +30,7 @@ import {
 import { DEMO_SCENARIOS } from "@/lib/scenarios";
 import { evaluateFeasibility } from "@/lib/validation";
 import {
-  coerceVerificationForBuyerWindow,
+  coerceAvailabilityPatch,
   evaluateCanConfirm,
   isPartialConfirmation,
   outsideWindowStops,
@@ -64,7 +64,6 @@ interface TourStoreValue {
   ) => void;
   agentSetNotes: (notes: string) => void;
   agentProposeItinerary: (stops: ItineraryStop[]) => void;
-  agentMarkUnavailable: (propertyId: string) => void;
   resetDemo: () => void;
   applyScenario: (scenarioId: string) => void;
   canConfirm: boolean;
@@ -415,11 +414,12 @@ export function TourStoreProvider({ children }: { children: ReactNode }) {
         const current = s.tourRequest.agentPropertyState[propertyId] ?? {
           verification: "pending" as const,
         };
-        const coerced = coerceVerificationForBuyerWindow(
+        const coerced = coerceAvailabilityPatch(
           propertyId,
           patch,
           s.tourRequest.preferences,
-          s.tourRequest.buyerAcceptedOutsideWindowIds ?? []
+          current,
+          s.tourRequest.agentPropertyState
         );
         return {
           ...s,
@@ -477,16 +477,6 @@ export function TourStoreProvider({ children }: { children: ReactNode }) {
     [update]
   );
 
-  const agentMarkUnavailable = useCallback(
-    (propertyId: string) => {
-      agentSetPropertyState(propertyId, {
-        verification: "unavailable",
-        notes: "Marked unavailable by agent (simulated).",
-      });
-    },
-    [agentSetPropertyState]
-  );
-
   const resetDemo = useCallback(() => {
     clearState();
     memoryState = createGuidedDemoState();
@@ -522,7 +512,6 @@ export function TourStoreProvider({ children }: { children: ReactNode }) {
     agentSetPropertyState,
     agentSetNotes,
     agentProposeItinerary,
-    agentMarkUnavailable,
     resetDemo,
     applyScenario,
     canConfirm,

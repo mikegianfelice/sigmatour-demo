@@ -229,14 +229,17 @@ export const STATUS_LABELS: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
-/** Plain-language labels for agent verification states (buyer + agent UI). */
+/** Plain-language labels for the three agent availability states. */
 export const VERIFICATION_LABELS: Record<string, string> = {
   pending: "Awaiting check",
-  verified_available: "Available",
-  outside_buyer_window: "Outside your hours",
-  seller_approval_needed: "Needs seller approval",
-  agent_unavailable: "Agent unavailable",
+  available: "Available",
   unavailable: "Unavailable",
+};
+
+export const UNAVAILABLE_REASON_LABELS: Record<string, string> = {
+  seller_declined: "Seller declined",
+  outside_buyer_hours: "Outside your hours",
+  agent_unavailable: "Agent unavailable",
 };
 
 export const CONFLICT_ACTION_LABELS: Record<ConflictAction, string> = {

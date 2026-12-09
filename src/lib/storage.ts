@@ -1,10 +1,61 @@
-import type { AppState, TourRequest } from "./types";
+import type { AppState, PropertyAgentState, TourRequest } from "./types";
 import {
   ALL_COMPATIBLE_SHOWING_OVERRIDES,
   CUSTOMER,
   getDefaultPreferences,
   setShowingOverrides,
 } from "./fixtures";
+
+/** Map legacy verification enums into the three-state model. */
+export function normalizePropertyAgentState(
+  raw: Partial<PropertyAgentState> | Record<string, unknown>
+): PropertyAgentState {
+  const record = raw as Record<string, unknown>;
+  const v = String(record.verification ?? "pending");
+  if (v === "available" || v === "verified_available") {
+    return {
+      verification: "available",
+      proposedStartMinutes:
+        typeof record.proposedStartMinutes === "number"
+          ? record.proposedStartMinutes
+          : null,
+      waitingOnSellerApproval: false,
+      unavailableReason: null,
+      notes: typeof record.notes === "string" ? record.notes : undefined,
+    };
+  }
+  if (
+    v === "unavailable" ||
+    v === "agent_unavailable" ||
+    v === "outside_buyer_window"
+  ) {
+    const reason =
+      (typeof record.unavailableReason === "string"
+        ? record.unavailableReason
+        : null) ??
+      (v === "agent_unavailable"
+        ? "agent_unavailable"
+        : v === "outside_buyer_window"
+          ? "outside_buyer_hours"
+          : "seller_declined");
+    return {
+      verification: "unavailable",
+      unavailableReason: reason as PropertyAgentState["unavailableReason"],
+      proposedStartMinutes: null,
+      waitingOnSellerApproval: false,
+      notes: typeof record.notes === "string" ? record.notes : undefined,
+    };
+  }
+  // pending, seller_approval_needed, or unknown
+  return {
+    verification: "pending",
+    waitingOnSellerApproval:
+      record.waitingOnSellerApproval === true || v === "seller_approval_needed",
+    proposedStartMinutes: null,
+    unavailableReason: null,
+    notes: typeof record.notes === "string" ? record.notes : undefined,
+  };
+}
 
 export const STORAGE_KEY = "sigmatour:v2";
 
@@ -73,6 +124,11 @@ export function loadState(): AppState {
               parsed.tourRequest.buyerChangeRequestNote ?? null,
             buyerAcceptedOutsideWindowIds:
               parsed.tourRequest.buyerAcceptedOutsideWindowIds ?? [],
+            agentPropertyState: Object.fromEntries(
+              Object.entries(parsed.tourRequest.agentPropertyState ?? {}).map(
+                ([id, row]) => [id, normalizePropertyAgentState(row)]
+              )
+            ),
           }
         : null,
     };

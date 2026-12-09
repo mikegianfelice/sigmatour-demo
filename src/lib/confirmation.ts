@@ -1,23 +1,25 @@
 import type {
-  AgentVerification,
   ItineraryStop,
   Property,
   PropertyAgentState,
   TourPreferences,
   TourRequest,
+  UnavailableReason,
 } from "./types";
 import { getProperty } from "./fixtures";
 import { minutesToTimeLabel, timeStringToMinutes } from "./dates";
-
+import {
+  canMarkAvailable,
+  getValidStartSlots,
+  isFullyAvailable,
+} from "./availability-slots";
 
 /**
  * Parse "YYYY-MM-DD h:mm AM/PM" (or 24h) from an itinerary stop label.
  * Returns minutes from midnight, or NaN if unparseable.
  */
 export function parseProposedTimeMinutes(proposed: string): number {
-  const ampm = proposed.match(
-    /(\d{1,2}):(\d{2})\s*(AM|PM)\b/i
-  );
+  const ampm = proposed.match(/(\d{1,2}):(\d{2})\s*(AM|PM)\b/i);
   if (ampm) {
     let hours = Number(ampm[1]);
     const mins = Number(ampm[2]);
@@ -83,19 +85,16 @@ export function outsideWindowStops(
   );
 }
 
+function isUnavailableRow(row: PropertyAgentState | undefined): boolean {
+  return row?.verification === "unavailable";
+}
+
 export function intendedTourPropertyIds(req: TourRequest): string[] {
-  const unavailable = new Set(
-    Object.entries(req.agentPropertyState)
-      .filter(([, v]) =>
-        ["unavailable", "agent_unavailable"].includes(v.verification)
-      )
-      .map(([id]) => id)
-  );
   return req.selectedPropertyIds.filter(
     (id) =>
       !req.excludedPropertyIds.includes(id) &&
       !req.separatelyScheduledIds.includes(id) &&
-      !unavailable.has(id)
+      !isUnavailableRow(req.agentPropertyState[id])
   );
 }
 
@@ -130,7 +129,7 @@ export function isPartialConfirmation(
   if (req.buyerAcceptedOutsideWindowIds?.length) return true;
 
   const unavailable = Object.values(req.agentPropertyState).some((v) =>
-    ["unavailable", "agent_unavailable"].includes(v.verification)
+    isUnavailableRow(v)
   );
   if (unavailable) return true;
 
@@ -141,9 +140,7 @@ export function isPartialConfirmation(
     (id) =>
       !req.excludedPropertyIds.includes(id) &&
       !req.separatelyScheduledIds.includes(id) &&
-      !["unavailable", "agent_unavailable"].includes(
-        req.agentPropertyState[id]?.verification ?? ""
-      )
+      !isUnavailableRow(req.agentPropertyState[id])
   );
   return intended.some((id) => !itineraryIds.has(id));
 }
@@ -155,60 +152,110 @@ export function confirmationStatusLabel(req: TourRequest): string {
   return isPartialConfirmation(req) ? "confirmed_partial" : "confirmed";
 }
 
+export const UNAVAILABLE_REASON_LABELS: Record<UnavailableReason, string> = {
+  seller_declined: "Seller declined",
+  outside_buyer_hours: "Outside your hours",
+  agent_unavailable: "Agent unavailable",
+};
+
+/** Buyer-facing status text for a property agent row. */
+export function verificationDisplayLabel(
+  row: PropertyAgentState | undefined
+): string {
+  if (!row || row.verification === "pending") {
+    if (row?.waitingOnSellerApproval) return "Waiting on seller";
+    return "Awaiting check";
+  }
+  if (row.verification === "available") {
+    if (row.proposedStartMinutes == null) return "Available (pick a time)";
+    return `Available · ${minutesToTimeLabel(row.proposedStartMinutes)}`;
+  }
+  const reason = row.unavailableReason
+    ? UNAVAILABLE_REASON_LABELS[row.unavailableReason]
+    : null;
+  return reason ? `Unavailable — ${reason}` : "Unavailable";
+}
+
 /**
- * Prevent marking a known outside-window home as verified available for the
- * buyer's window unless the buyer has explicitly accepted that exception.
+ * Normalize an availability patch: clear incompatible fields and refuse
+ * Available when no in-window slot exists (or the chosen time is invalid).
  */
-export function coerceVerificationForBuyerWindow(
+export function coerceAvailabilityPatch(
   propertyId: string,
   patch: Partial<PropertyAgentState>,
   preferences: TourPreferences,
-  acceptedOutsideWindowIds: string[] = []
+  current: PropertyAgentState,
+  agentState: Record<string, PropertyAgentState>
 ): Partial<PropertyAgentState> {
-  if (patch.verification !== "verified_available") {
-    return patch;
+  const nextVerification = patch.verification ?? current.verification;
+  const merged: PropertyAgentState = { ...current, ...patch };
+
+  if (nextVerification === "pending") {
+    return {
+      ...patch,
+      verification: "pending",
+      proposedStartMinutes: null,
+      unavailableReason: null,
+      waitingOnSellerApproval:
+        patch.waitingOnSellerApproval ?? current.waitingOnSellerApproval ?? false,
+    };
   }
 
-  const property = getProperty(propertyId);
-  if (!property?.showingWindow) {
-    // Unknown showings may be marked verified after simulated seller approval.
-    return patch;
+  if (nextVerification === "unavailable") {
+    return {
+      ...patch,
+      verification: "unavailable",
+      proposedStartMinutes: null,
+      waitingOnSellerApproval: false,
+      unavailableReason:
+        patch.unavailableReason ??
+        current.unavailableReason ??
+        "seller_declined",
+    };
   }
 
-  if (propertyOverlapsBuyerWindow(property, preferences)) {
-    return patch;
+  // available
+  const slots = getValidStartSlots(propertyId, preferences, {
+    ...agentState,
+    [propertyId]: { ...merged, verification: "available" },
+  });
+
+  if (slots.length === 0) {
+    return {
+      verification: "unavailable",
+      unavailableReason: "outside_buyer_hours",
+      proposedStartMinutes: null,
+      waitingOnSellerApproval: false,
+      notes:
+        patch.notes ??
+        "No time fits both the showing window and the buyer’s hours.",
+    };
   }
 
-  if (acceptedOutsideWindowIds.includes(propertyId)) {
-    return patch;
+  let start = patch.proposedStartMinutes;
+  if (start == null) start = current.proposedStartMinutes ?? null;
+  if (start == null || !slots.includes(start)) {
+    start = slots[0] ?? null;
   }
-
-  const { start, end } = buyerWindowMinutes(preferences);
-  const windowLabel =
-    !Number.isNaN(start) && !Number.isNaN(end)
-      ? `${minutesToTimeLabel(start)}–${minutesToTimeLabel(end)}`
-      : "the buyer window";
 
   return {
     ...patch,
-    verification: "outside_buyer_window" as AgentVerification,
-    notes:
-      patch.notes ??
-      `Showing window ${property.showingWindow.label} is outside ${windowLabel}. Not marked available unless the buyer accepts an exception.`,
+    verification: "available",
+    proposedStartMinutes: start,
+    unavailableReason: null,
+    waitingOnSellerApproval: false,
   };
 }
 
-/** Whether Verified available is a valid selection for this property + window. */
+/** Compatibility wrapper — prefer canMarkAvailable from availability-slots. */
 export function canMarkVerifiedAvailable(
   propertyId: string,
   preferences: TourPreferences,
-  acceptedOutsideWindowIds: string[] = []
+  acceptedOutsideWindowIds: string[] = [],
+  agentState: Record<string, PropertyAgentState> = {}
 ): boolean {
-  const property = getProperty(propertyId);
-  if (!property) return false;
-  if (!property.showingWindow) return true;
-  if (propertyOverlapsBuyerWindow(property, preferences)) return true;
-  return acceptedOutsideWindowIds.includes(propertyId);
+  void acceptedOutsideWindowIds;
+  return canMarkAvailable(propertyId, preferences, agentState);
 }
 
 /**
@@ -236,32 +283,14 @@ export function evaluateCanConfirm(
   ]);
 
   for (const stop of req.proposedItinerary) {
-    const v = req.agentPropertyState[stop.propertyId]?.verification;
+    const row = req.agentPropertyState[stop.propertyId];
     const accepted = acceptedOutside.has(stop.propertyId);
-    const outside = !itineraryStopWithinBuyerWindow(
-      stop,
-      req.preferences
-    );
+    const outside = !itineraryStopWithinBuyerWindow(stop, req.preferences);
 
-    if (
-      !v ||
-      v === "pending" ||
-      v === "seller_approval_needed" ||
-      v === "unavailable" ||
-      v === "agent_unavailable"
-    ) {
+    if (!isFullyAvailable(row)) {
       return {
         ok: false,
-        reason:
-          "Blocked until required showing approvals are resolved",
-      };
-    }
-
-    if (v === "outside_buyer_window" && !accepted) {
-      return {
-        ok: false,
-        reason:
-          "Outside-window showing still needs an explicit buyer exception",
+        reason: "Blocked until required showing approvals are resolved",
       };
     }
 
@@ -275,4 +304,23 @@ export function evaluateCanConfirm(
   }
 
   return { ok: true };
+}
+
+/** Compatibility wrapper around coerceAvailabilityPatch. */
+export function coerceVerificationForBuyerWindow(
+  propertyId: string,
+  patch: Partial<PropertyAgentState>,
+  preferences: TourPreferences,
+  acceptedOutsideWindowIds: string[] = [],
+  current: PropertyAgentState = { verification: "pending" },
+  agentState: Record<string, PropertyAgentState> = {}
+): Partial<PropertyAgentState> {
+  void acceptedOutsideWindowIds;
+  return coerceAvailabilityPatch(
+    propertyId,
+    patch,
+    preferences,
+    current,
+    agentState
+  );
 }
