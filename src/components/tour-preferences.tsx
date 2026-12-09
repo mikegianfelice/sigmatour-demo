@@ -95,7 +95,7 @@ export function TourPreferences() {
               Parse expression
             </Button>
             <p className="text-xs text-muted-foreground">
-              Deterministic rules only — not a live LLM or SigmaAI.
+              Optional shortcut that fills the form from a short phrase.
             </p>
           </div>
           {parseMessage ? (

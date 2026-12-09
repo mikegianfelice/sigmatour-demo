@@ -101,7 +101,9 @@ export type AgentVerification =
   | "verified_available"
   | "unavailable"
   | "seller_approval_needed"
-  | "agent_unavailable";
+  | "agent_unavailable"
+  /** Known showing window does not overlap the buyer's requested window */
+  | "outside_buyer_window";
 
 export interface PropertyAgentState {
   verification: AgentVerification;
@@ -120,10 +122,16 @@ export interface TourRequest {
   conflictResolutions: ConflictResolution[];
   excludedPropertyIds: string[];
   separatelyScheduledIds: string[];
+  /** Provisional visit order captured at submit time (discussion only). */
+  provisionalOrder: string[];
   agentPropertyState: Record<string, PropertyAgentState>;
   agentNotes: string;
+  /** Latest buyer note when requesting changes to a proposal. */
+  buyerChangeRequestNote: string | null;
   proposedItinerary: ItineraryStop[] | null;
   buyerAcceptedPartial: boolean;
+  /** Property ids the buyer explicitly accepted outside their requested window. */
+  buyerAcceptedOutsideWindowIds: string[];
   submissionKey: string | null;
   lastSubmittedAt: string | null;
 }
@@ -164,6 +172,9 @@ export interface ParsedPreferences {
   extracted: Record<string, string>;
 }
 
+/** Per-property mock showing window overrides for demo scenarios. */
+export type ShowingOverrides = Record<string, TimeWindow | null>;
+
 export interface AppState {
   view: AppView;
   buyerStep: BuyerStep;
@@ -172,4 +183,6 @@ export interface AppState {
   conflictResolutions: ConflictResolution[];
   tourRequest: TourRequest | null;
   demoScenario: string | null;
+  /** Optional fixture overrides (e.g. all-compatible Saturday sample). */
+  showingOverrides: ShowingOverrides | null;
 }

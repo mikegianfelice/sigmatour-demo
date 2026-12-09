@@ -191,7 +191,7 @@ export function parseNaturalLanguage(
     flexible: flexible || undefined,
     priorityPropertyId: priorityPropertyId ?? undefined,
     instructions: text,
-    message: `Parsed (deterministic rules, not an LLM): ${parts.join("; ")}`,
+    message: `Filled from your phrase: ${parts.join("; ")}`,
     extracted,
   };
 }

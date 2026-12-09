@@ -1,5 +1,24 @@
-import type { Customer, Property, TourPreferences } from "./types";
+import type {
+  ConflictAction,
+  Customer,
+  Property,
+  ShowingOverrides,
+  TourPreferences,
+} from "./types";
 import { getDefaultAlternativeDate, getDefaultPreferredDate } from "./dates";
+
+/** Active scenario overrides — synced from app state so getProperty stays simple. */
+let activeShowingOverrides: ShowingOverrides | null = null;
+
+export function setShowingOverrides(
+  overrides: ShowingOverrides | null | undefined
+): void {
+  activeShowingOverrides = overrides ?? null;
+}
+
+export function getShowingOverrides(): ShowingOverrides | null {
+  return activeShowingOverrides;
+}
 
 /**
  * Mock travel times between properties (minutes). Symmetric matrix keyed by property id.
@@ -130,7 +149,22 @@ export const PROPERTIES: Property[] = [
 ];
 
 export function getProperty(id: string): Property | undefined {
-  return PROPERTIES.find((p) => p.id === id);
+  const base = PROPERTIES.find((p) => p.id === id);
+  if (!base) return undefined;
+  if (
+    !activeShowingOverrides ||
+    !Object.prototype.hasOwnProperty.call(activeShowingOverrides, id)
+  ) {
+    return base;
+  }
+  const showingWindow = activeShowingOverrides[id];
+  return {
+    ...base,
+    showingWindow,
+    showingNotes: showingWindow
+      ? `Known showing window (${showingWindow.label}).`
+      : "Showing availability unknown — seller approval required.",
+  };
 }
 
 export function getDefaultPreferences(from: Date = new Date()): TourPreferences {
@@ -151,7 +185,39 @@ export const STATUS_LABELS: Record<string, string> = {
   draft: "Draft",
   requested: "Requested",
   under_review: "Under review",
-  changes_proposed: "Changes proposed",
+  changes_proposed: "Proposal ready",
   confirmed: "Confirmed",
+  confirmed_partial: "Confirmed (partial)",
   cancelled: "Cancelled",
+};
+
+/** Plain-language labels for agent verification states (buyer + agent UI). */
+export const VERIFICATION_LABELS: Record<string, string> = {
+  pending: "Awaiting check",
+  verified_available: "Available",
+  outside_buyer_window: "Outside your hours",
+  seller_approval_needed: "Needs seller approval",
+  agent_unavailable: "Agent unavailable",
+  unavailable: "Unavailable",
+};
+
+export const CONFLICT_ACTION_LABELS: Record<ConflictAction, string> = {
+  keep_for_agent: "Keep in request — ask agent to resolve",
+  request_separately: "Request this property separately",
+  remove: "Remove from this tour request",
+  change_availability: "Buyer will change availability",
+};
+
+/** Windows used by the all-compatible Saturday sample scenario. */
+export const ALL_COMPATIBLE_SHOWING_OVERRIDES: ShowingOverrides = {
+  princess: {
+    startMinutes: 15 * 60,
+    endMinutes: 16 * 60,
+    label: "3:00 PM – 4:00 PM",
+  },
+  strand: {
+    startMinutes: 13 * 60 + 30,
+    endMinutes: 15 * 60,
+    label: "1:30 PM – 3:00 PM",
+  },
 };

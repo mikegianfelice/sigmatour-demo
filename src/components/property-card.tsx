@@ -70,9 +70,17 @@ export function PropertyCard({
             />
           </div>
         ) : null}
-        <div className="absolute right-3 top-3 rounded-md bg-black/35 p-1.5 text-white">
+        <button
+          type="button"
+          className="absolute right-3 top-3 rounded-md bg-black/35 p-1.5 text-white"
+          aria-label="Listing menu unavailable in prototype"
+          title="Listing menu is not available in this prototype"
+          onClick={(e) => {
+            e.stopPropagation();
+          }}
+        >
           <MoreVertical className="size-4" aria-hidden />
-        </div>
+        </button>
         <div className="absolute bottom-3 left-3 rounded-md bg-[#c5eef2] px-2 py-0.5 text-xs font-semibold text-[#007a84]">
           {property.statusLabel}
         </div>

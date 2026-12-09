@@ -85,8 +85,8 @@ export function FeasibilityReview() {
 
       <h1 className="text-2xl font-bold">Tour feasibility review</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Lightweight deterministic checks against mock availability. Nothing here
-        invents verified openings.
+        Quick fit check against known showing windows. Nothing here invents new
+        openings.
       </p>
 
       <div className="mt-4 rounded-xl border border-border bg-white p-4 property-card-shadow">
@@ -122,11 +122,11 @@ export function FeasibilityReview() {
                   <p className="mt-1 text-sm text-muted-foreground">{a.message}</p>
                   {p?.showingWindow ? (
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Mock fixture: {p.showingWindow.label}
+                      Showing window: {p.showingWindow.label}
                     </p>
                   ) : (
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Mock fixture: seller approval required
+                      Showing window unknown — seller approval usually required
                     </p>
                   )}
 
@@ -192,8 +192,8 @@ export function FeasibilityReview() {
             {result.provisionalOrder
               .map((id) => getProperty(id)?.shortName)
               .join(" → ")}
-            . Estimated ~{result.totalEstimatedMinutes} minutes including mock
-            travel. This is not route optimization.
+            . Estimated ~{result.totalEstimatedMinutes} minutes including travel
+            between stops. This is not route optimization.
           </AlertDescription>
         </Alert>
       ) : null}
