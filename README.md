@@ -1,36 +1,84 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SigmaTour
 
-## Getting Started
+HouseSigma Builder Challenge prototype: turn multiple watched properties into one structured, constraint-aware viewing tour request.
 
-First, run the development server:
+**Not affiliated with HouseSigma.** All listings, customers, and availability data are fictional. Nothing is transmitted outside the browser.
+
+## Setup
 
 ```bash
+npm install
+npx playwright install chromium   # first time only, for e2e tests
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). The app opens directly into the Watched Properties experience.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Local development |
+| `npm run build` | Production build |
+| `npm run start` | Serve production build |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript `--noEmit` |
+| `npm test` | Unit tests (Vitest) — scheduling validation & NL parser |
+| `npm run test:e2e` | Playwright browser tests (desktop + mobile) |
 
-## Learn More
+## Deploy to Vercel
 
-To learn more about Next.js, take a look at the following resources:
+1. Push this repo to GitHub (or import the folder in the Vercel dashboard).
+2. Create a new Vercel project with framework preset **Next.js**.
+3. No environment variables are required.
+4. Deploy. The production build is `next build`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Or with the Vercel CLI:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npx vercel
+```
 
-## Deploy on Vercel
+## Demo walkthrough (&lt; 2 minutes)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Click **Select all**, then **Request a Tour (4)**.
+2. Optionally paste: `I can see these homes Saturday between 10 and 4, but Salisbury is my favourite.` → **Parse expression**.
+3. **Review feasibility** — Salisbury & Piccadilly compatible, Princess conflict, Strand unverified.
+4. Continue → **Submit tour request**.
+5. Switch to **Agent** → **Apply mock verifications** → resolve Strand/Princess → **Send itinerary to buyer**.
+6. Switch to **Buyer** → accept or request changes.
+7. Use **Reset Demo** or a **Sample scenario** to start over.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Architecture decisions
+
+- **Next.js App Router + TypeScript + Tailwind + shadcn/ui + Lucide** for a Vercel-ready UI close to HouseSigma’s desktop look (teal brand, property cards, watched list).
+- **Local JSON-style fixtures** (`src/lib/fixtures.ts`) for properties, travel minutes, and customer data — no database, auth, or paid APIs.
+- **`localStorage`** (`sigmatour:v1`) shares buyer/agent state in one browser; refresh preserves the request; Reset clears it.
+- **Deterministic validation engine** (`src/lib/validation.ts`) distinguishes compatible windows, conflicts, unknown showing/agent availability, and soft 8 AM–9 PM guardrails. It never invents verified availability or silently changes preferences.
+- **Transparent NL parsing** (`src/lib/nl-parser.ts`) for a small grammar of date/time/priority phrases — explicitly not an LLM or SigmaAI.
+- **Buyer / Agent switcher** keeps one consolidated tour request (not four leads). Agent view is labeled as a conceptual handoff into existing ops tools (Follow Up Boss / BrokerBay / ShowingTime), not a CRM rebuild.
+- **Statuses:** Draft → Requested → Under review → Changes proposed → Confirmed / Cancelled.
+
+### Mock availability (challenge fixtures)
+
+| Property | Mock showing window |
+| --- | --- |
+| 449 Salisbury St | 10 AM–12 PM |
+| 665 Piccadilly St | 12 PM–3 PM |
+| 1178 Princess Ave | After 5 PM |
+| 760 Strand St | Unknown — seller approval required |
+
+Default Saturday **10 AM–4 PM**: Salisbury & Piccadilly individually compatible; Princess conflicts; Strand requires verification. Individual compatibility does not guarantee a single itinerary.
+
+## Known prototype limitations
+
+- No real MLS, calendars, notifications, payments, or authentication.
+- No route optimization (any order is labeled provisional).
+- Travel times and viewing durations are illustrative mocks.
+- Agent confirmation is simulated; “Mark confirmed” stays blocked while required approvals are unresolved.
+- Photos are locally stored Unsplash stock images, not the real listing photos.
+- State is per-browser only.
+
+## Scope intentionally excluded
+
+Real MLS integration, live booking, production database, MCP server, chatbot replacement, CRM replacement, and production scheduling platform features.
