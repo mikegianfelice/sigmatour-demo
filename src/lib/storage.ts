@@ -142,5 +142,12 @@ export function makeSubmissionKey(
     preferences.priorityPropertyId ?? "",
     preferences.contactMethod,
     preferences.instructions.trim(),
+    preferences.workingWithAgent ? "1" : "0",
+    preferences.agentIsHouseSigma === null
+      ? ""
+      : preferences.agentIsHouseSigma
+        ? "1"
+        : "0",
+    preferences.houseSigmaAgentId ?? "",
   ].join("|");
 }

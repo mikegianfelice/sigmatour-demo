@@ -234,4 +234,65 @@ test.describe("SigmaTour buyer → agent workflow", () => {
       /Cancelled/i
     );
   });
+
+  test("HouseSigma agent path shows Requested agent in agent workspace", async ({
+    page,
+  }) => {
+    await page.getByTestId("request-tour-button").click();
+    await page.getByTestId("working-with-agent-yes").click();
+    await page.getByTestId("agent-housesigma-yes").click();
+    await page.getByTestId("housesigma-agent").click();
+    await page.getByRole("option", { name: /Jordan Hale/i }).click();
+    await page.getByTestId("continue-feasibility").click();
+    await page.getByTestId("continue-review").click();
+    await expect(page.getByTestId("review-requested-agent")).toContainText(
+      /Jordan Hale/i
+    );
+    await page.getByTestId("submit-request").click();
+
+    await page.getByTestId("switch-to-agent").click();
+    await expect(page.getByTestId("agent-requested-agent")).toContainText(
+      /Requested agent: Jordan Hale/i
+    );
+  });
+
+  test("outside-agent path shows tour plan without sending a request", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.getByTestId("request-tour-button").click();
+    await page.getByTestId("working-with-agent-yes").click();
+    await page.getByTestId("agent-housesigma-no").click();
+    await expect(page.getByTestId("outside-agent-hint")).toBeVisible();
+    await page.getByTestId("continue-feasibility").click();
+    await page.getByTestId("continue-review").click();
+
+    await expect(page.getByTestId("outside-agent-note")).toContainText(
+      /won't send this as a HouseSigma request/i
+    );
+    await expect(page.getByTestId("submit-request")).toHaveCount(0);
+    await expect(page.getByTestId("tour-plan-summary")).toContainText(
+      /Salisbury/i
+    );
+
+    await page.getByTestId("copy-tour-plan").click();
+    await expect(page.getByTestId("copy-status")).toContainText(/Copied/i);
+
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByTestId("download-tour-plan").click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/\.txt$/i);
+
+    // No status-page handoff CTA — use the header view switcher
+    const desktopAgent = page.getByTestId("view-agent");
+    if (await desktopAgent.isVisible()) {
+      await desktopAgent.click();
+    } else {
+      await page.getByTestId("view-agent-mobile").click();
+    }
+    await expect(page.getByTestId("agent-workspace")).toContainText(
+      /No tour request yet/i
+    );
+  });
 });

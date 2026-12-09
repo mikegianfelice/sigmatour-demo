@@ -1,6 +1,7 @@
 import type {
   ConflictAction,
   Customer,
+  HouseSigmaAgent,
   Property,
   ShowingOverrides,
   TourPreferences,
@@ -167,6 +168,37 @@ export function getProperty(id: string): Property | undefined {
   };
 }
 
+/** Fictional HouseSigma agents for the London East G interview path. */
+export const HOUSE_SIGMA_AGENTS: HouseSigmaAgent[] = [
+  {
+    id: "hs_jordan_hale",
+    name: "Jordan Hale",
+    serviceArea: "London – East G",
+  },
+  {
+    id: "hs_sam_ortega",
+    name: "Sam Ortega",
+    serviceArea: "London – East / Fanshawe",
+  },
+  {
+    id: "hs_riley_chen",
+    name: "Riley Chen",
+    serviceArea: "London – Central & East",
+  },
+  {
+    id: "hs_morgan_blake",
+    name: "Morgan Blake",
+    serviceArea: "London – East G / Argyle",
+  },
+];
+
+export function getHouseSigmaAgent(
+  id: string | null | undefined
+): HouseSigmaAgent | undefined {
+  if (!id) return undefined;
+  return HOUSE_SIGMA_AGENTS.find((a) => a.id === id);
+}
+
 export function getDefaultPreferences(from: Date = new Date()): TourPreferences {
   return {
     preferredDate: getDefaultPreferredDate(from),
@@ -177,6 +209,9 @@ export function getDefaultPreferences(from: Date = new Date()): TourPreferences 
     priorityPropertyId: null,
     instructions: "",
     contactMethod: "email",
+    workingWithAgent: false,
+    agentIsHouseSigma: null,
+    houseSigmaAgentId: null,
   };
 }
 
