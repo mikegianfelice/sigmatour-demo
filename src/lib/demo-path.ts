@@ -14,10 +14,17 @@ export const DEFAULT_DEMO_PROPERTY_IDS = [
   "strand",
 ] as const;
 
+function availableNotesFor(propertyId: string): string {
+  const p = getProperty(propertyId);
+  return p?.showingWindow
+    ? `Available within your window (${p.showingWindow.label}).`
+    : "Availability confirmed for this proposal.";
+}
+
 /**
  * Deterministic availability map for pending homes.
- * Explicit agent choices (available with a time, or unavailable) are preserved
- * when still valid; Available without a valid slot is coerced away.
+ * Explicit agent choices (available with a time, unavailable, or pending with
+ * Waiting on seller) are preserved when still valid.
  */
 export function buildMockVerificationMap(
   req: TourRequest
@@ -38,6 +45,24 @@ export function buildMockVerificationMap(
         unavailableReason: current.unavailableReason ?? "seller_declined",
         proposedStartMinutes: null,
         waitingOnSellerApproval: false,
+        notes:
+          current.notes && !/Available within/i.test(current.notes)
+            ? current.notes
+            : undefined,
+      };
+      continue;
+    }
+
+    if (
+      current.verification === "pending" &&
+      current.waitingOnSellerApproval
+    ) {
+      next[id] = {
+        verification: "pending",
+        waitingOnSellerApproval: true,
+        proposedStartMinutes: null,
+        unavailableReason: null,
+        notes: "Waiting on seller approval before a time can be set.",
       };
       continue;
     }
@@ -63,13 +88,16 @@ export function buildMockVerificationMap(
           proposedStartMinutes: start,
           unavailableReason: null,
           waitingOnSellerApproval: false,
-          notes: current.notes,
+          notes:
+            current.notes && /Available within|Availability confirmed/i.test(current.notes)
+              ? current.notes
+              : availableNotesFor(id),
         };
       }
     }
   }
 
-  // Second pass: fill pending homes
+  // Second pass: fill remaining pending homes (not waiting on seller)
   for (const id of req.selectedPropertyIds) {
     if (req.excludedPropertyIds.includes(id)) continue;
     const p = getProperty(id);
@@ -78,7 +106,8 @@ export function buildMockVerificationMap(
     const current = next[id] ?? req.agentPropertyState[id];
     if (
       current?.verification === "available" ||
-      current?.verification === "unavailable"
+      current?.verification === "unavailable" ||
+      (current?.verification === "pending" && current.waitingOnSellerApproval)
     ) {
       continue;
     }
@@ -111,7 +140,7 @@ export function buildMockVerificationMap(
       proposedStartMinutes: slots[0],
       unavailableReason: null,
       waitingOnSellerApproval: false,
-      notes: `Available within your window (${p.showingWindow.label}).`,
+      notes: availableNotesFor(id),
     };
   }
 

@@ -5,6 +5,7 @@ import {
   getDefaultPreferences,
   setShowingOverrides,
 } from "./fixtures";
+import { GUIDED_DEFAULT_INSTRUCTIONS } from "./selection-sync";
 
 /** Map legacy verification enums into the three-state model. */
 export function normalizePropertyAgentState(
@@ -83,8 +84,7 @@ export function createGuidedDemoState(): AppState {
       earliestTime: "10:00",
       latestTime: "16:00",
       priorityPropertyId: "salisbury",
-      instructions:
-        "I can see these homes Saturday between 10 and 4, but Salisbury is my favourite.",
+      instructions: GUIDED_DEFAULT_INSTRUCTIONS,
     },
     demoScenario: "default_all_fit",
     showingOverrides: { ...ALL_COMPATIBLE_SHOWING_OVERRIDES },

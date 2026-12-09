@@ -36,6 +36,7 @@ import {
   outsideWindowStops,
 } from "@/lib/confirmation";
 import { setShowingOverrides } from "@/lib/fixtures";
+import { preferencesAfterSelectionChange } from "@/lib/selection-sync";
 
 interface TourStoreValue {
   state: AppState;
@@ -129,11 +130,18 @@ export function TourStoreProvider({ children }: { children: ReactNode }) {
     (id: string) =>
       update((s) => {
         const exists = s.selectedPropertyIds.includes(id);
+        const selectedPropertyIds = exists
+          ? s.selectedPropertyIds.filter((x) => x !== id)
+          : [...s.selectedPropertyIds, id];
+        const preferences = exists
+          ? preferencesAfterSelectionChange(s.preferences, selectedPropertyIds, [
+              id,
+            ])
+          : s.preferences;
         return {
           ...s,
-          selectedPropertyIds: exists
-            ? s.selectedPropertyIds.filter((x) => x !== id)
-            : [...s.selectedPropertyIds, id],
+          selectedPropertyIds,
+          preferences,
         };
       }),
     [update]
@@ -145,7 +153,16 @@ export function TourStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const clearSelection = useCallback(
-    () => update((s) => ({ ...s, selectedPropertyIds: [] })),
+    () =>
+      update((s) => ({
+        ...s,
+        selectedPropertyIds: [],
+        preferences: preferencesAfterSelectionChange(
+          s.preferences,
+          [],
+          s.selectedPropertyIds
+        ),
+      })),
     [update]
   );
 
