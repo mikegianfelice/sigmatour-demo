@@ -254,6 +254,12 @@ test.describe("SigmaTour buyer → agent workflow", () => {
     await expect(page.getByTestId("agent-requested-agent")).toContainText(
       /Requested agent: Jordan Hale/i
     );
+    await expect(page.getByTestId("agent-property-salisbury")).toContainText(
+      /MLS# X14239566/
+    );
+    await expect(page.getByTestId("agent-property-piccadilly")).toContainText(
+      /MLS# X14230112/
+    );
   });
 
   test("outside-agent path shows tour plan without sending a request", async ({
@@ -272,9 +278,15 @@ test.describe("SigmaTour buyer → agent workflow", () => {
       /won't send this as a HouseSigma request/i
     );
     await expect(page.getByTestId("submit-request")).toHaveCount(0);
-    await expect(page.getByTestId("tour-plan-summary")).toContainText(
-      /Salisbury/i
+    const plan = page.getByTestId("tour-plan-summary");
+    await expect(plan).toContainText(/Salisbury/i);
+    await expect(plan).toContainText(/MLS X14239566/);
+    await expect(plan).toContainText(
+      /https:\/\/demo\.sigmatour\.invalid\/listings\/X14239566/
     );
+    await expect(plan).toContainText(/MLS X14230112/);
+    await expect(plan).toContainText(/MLS X14216938/);
+    await expect(plan).toContainText(/MLS X14204242/);
 
     await page.getByTestId("copy-tour-plan").click();
     await expect(page.getByTestId("copy-status")).toContainText(/Copied/i);
