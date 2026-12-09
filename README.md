@@ -26,18 +26,24 @@ Open [http://localhost:3000](http://localhost:3000). The app opens directly into
 | `npm test` | Unit tests (Vitest) — scheduling validation & NL parser |
 | `npm run test:e2e` | Playwright browser tests (desktop + mobile) |
 
-## Deploy to Vercel
+## Deploy to GitHub Pages
 
-1. Push this repo to GitHub (or import the folder in the Vercel dashboard).
-2. Create a new Vercel project with framework preset **Next.js**.
-3. No environment variables are required.
-4. Deploy. The production build is `next build`.
+This app uses a static export (`output: "export"`) and deploys via GitHub Actions on every push to `main`.
 
-Or with the Vercel CLI:
+1. In the repo on GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. Push to `main` (or run the **Deploy GitHub Pages** workflow manually).
+3. Site URL: [https://mikegianfelice.github.io/sigmatour-demo/](https://mikegianfelice.github.io/sigmatour-demo/)
+
+Local static preview:
 
 ```bash
-npx vercel
+GITHUB_PAGES=true GITHUB_REPOSITORY=mikegianfelice/sigmatour-demo npm run build
+npx serve out
 ```
+
+## Deploy to Vercel (optional)
+
+Vercel still works if preferred: import the repo, framework preset **Next.js**, no env vars required. For Vercel you can omit `GITHUB_PAGES` so `basePath` is not applied.
 
 ## Demo walkthrough (&lt; 2 minutes)
 
