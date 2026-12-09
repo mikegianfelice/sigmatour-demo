@@ -21,7 +21,6 @@ import type {
 import {
   clearState,
   createGuidedDemoState,
-  createInitialState,
   createTourRequestDraft,
   loadState,
   makeSubmissionKey,
@@ -73,7 +72,33 @@ interface TourStoreValue {
 const TourStoreContext = createContext<TourStoreValue | null>(null);
 
 const ALL_IDS = ["salisbury", "piccadilly", "princess", "strand"];
-const EMPTY = createInitialState();
+
+/**
+ * Stable SSR/SSG snapshot — no "today"-dependent dates — so static export
+ * HTML hydrates without mismatches against the visitor's local weekend.
+ */
+const SERVER_SNAPSHOT: AppState = {
+  view: "buyer",
+  buyerStep: "watchlist",
+  selectedPropertyIds: [],
+  preferences: {
+    preferredDate: "",
+    earliestTime: "10:00",
+    latestTime: "16:00",
+    alternativeDate: "",
+    flexible: false,
+    priorityPropertyId: null,
+    instructions: "",
+    contactMethod: "email",
+    workingWithAgent: false,
+    agentIsHouseSigma: null,
+    houseSigmaAgentId: null,
+  },
+  conflictResolutions: [],
+  tourRequest: null,
+  demoScenario: null,
+  showingOverrides: null,
+};
 
 let memoryState: AppState | null = null;
 const listeners = new Set<() => void>();
@@ -101,7 +126,7 @@ function subscribe(listener: () => void) {
 }
 
 function getServerSnapshot() {
-  return EMPTY;
+  return SERVER_SNAPSHOT;
 }
 
 export function TourStoreProvider({ children }: { children: ReactNode }) {
