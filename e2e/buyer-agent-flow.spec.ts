@@ -41,6 +41,12 @@ test.describe("SigmaTour buyer → agent workflow", () => {
       /Salisbury/i
     );
     await expect(page.getByTestId("review-alternative-date")).toBeVisible();
+    await expect(page.getByTestId("review-conflict-choices")).toContainText(
+      /Princess/i
+    );
+    await expect(page.getByTestId("review-conflict-choices")).toContainText(
+      /Strand/i
+    );
     await page.getByTestId("submit-request").click();
     await expect(page.getByTestId("request-status")).toBeVisible();
     await expect(page.getByTestId("request-status-badge")).toContainText(
@@ -66,6 +72,12 @@ test.describe("SigmaTour buyer → agent workflow", () => {
     await expect(page.getByTestId("verify-princess")).toContainText(
       /Outside buyer window/i
     );
+    // Manual "Verified available" is not offered for outside-window homes
+    await page.getByTestId("verify-princess").click();
+    await expect(
+      page.getByRole("option", { name: /^Verified available$/i })
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
     // Strand still needs seller approval — mark verified for demo confirm path
     await page.getByTestId("verify-strand").click();
     await page.getByRole("option", { name: "Verified available" }).click();
@@ -89,12 +101,33 @@ test.describe("SigmaTour buyer → agent workflow", () => {
     );
     await expect(page.getByTestId("confirmed-banner")).toBeVisible();
     await expect(page.getByTestId("request-pending-banner")).toHaveCount(0);
+    const headerChip = page.getByTestId("header-status-chip");
+    if (await headerChip.isVisible()) {
+      await expect(headerChip).toContainText(/Confirmed \(partial\)/i);
+    }
 
     await page.getByRole("button", { name: "Agent", exact: true }).first().click();
     await expect(page.getByTestId("agent-confirm")).toBeDisabled();
     await expect(page.getByTestId("agent-confirm")).toContainText(
       /Already confirmed/i
     );
+  });
+
+  test("request tour button stays below listing cards at scroll top", async ({
+    page,
+  }) => {
+    await page.getByTestId("select-all").click();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const button = page.getByTestId("request-tour-button");
+    const salisbury = page.getByTestId("property-card-salisbury");
+    await expect(button).toBeVisible();
+    await expect(salisbury).toBeVisible();
+    const buttonBox = await button.boundingBox();
+    const cardBox = await salisbury.boundingBox();
+    expect(buttonBox).toBeTruthy();
+    expect(cardBox).toBeTruthy();
+    // Button is in document flow below the grid — never overlays card content
+    expect(buttonBox!.y).toBeGreaterThanOrEqual(cardBox!.y + cardBox!.height - 1);
   });
 
   test("buyer change request requires a note and surfaces it to the agent", async ({

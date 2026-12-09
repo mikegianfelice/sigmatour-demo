@@ -33,6 +33,7 @@ import {
 import type { AgentVerification, ItineraryStop } from "@/lib/types";
 import { TRAVEL_MINUTES } from "@/lib/fixtures";
 import {
+  canMarkVerifiedAvailable,
   confirmationStatusLabel,
   propertyOverlapsBuyerWindow,
 } from "@/lib/confirmation";
@@ -409,6 +410,11 @@ export function AgentWorkspace() {
             const stateRow = req.agentPropertyState[id] ?? {
               verification: "pending" as const,
             };
+            const allowVerified = canMarkVerifiedAvailable(
+              id,
+              req.preferences,
+              req.buyerAcceptedOutsideWindowIds ?? []
+            );
             return (
               <li
                 key={id}
@@ -448,9 +454,11 @@ export function AgentWorkspace() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="pending">Pending</SelectItem>
-                      <SelectItem value="verified_available">
-                        Verified available
-                      </SelectItem>
+                      {allowVerified ? (
+                        <SelectItem value="verified_available">
+                          Verified available
+                        </SelectItem>
+                      ) : null}
                       <SelectItem value="outside_buyer_window">
                         Outside buyer window
                       </SelectItem>

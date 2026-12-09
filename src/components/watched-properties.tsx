@@ -18,7 +18,7 @@ export function WatchedProperties() {
 
   return (
     <section
-      className="relative mx-auto max-w-6xl px-4 pb-28 pt-6"
+      className="mx-auto max-w-6xl px-4 py-6"
       data-testid="watched-properties"
     >
       <div className="hs-hero-strip mb-6 rounded-xl px-5 py-6 text-white sm:px-8">
@@ -81,21 +81,19 @@ export function WatchedProperties() {
         </p>
       ) : null}
 
-      {/* Fixed CTA with reserved section padding so it does not cover listing cards */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 border-t border-border/60 bg-[#f7f9fa]/95 backdrop-blur-sm">
-        <div className="pointer-events-auto mx-auto flex max-w-6xl justify-center px-4 py-3">
-          <Button
-            type="button"
-            size="lg"
-            disabled={count === 0}
-            onClick={() => setBuyerStep("preferences")}
-            data-testid="request-tour-button"
-            className="min-w-[240px] bg-hs-teal text-base shadow-lg hover:bg-hs-teal-dark disabled:opacity-50"
-          >
-            <CalendarRange className="size-5" />
-            Request a Tour{count > 0 ? ` (${count})` : ""}
-          </Button>
-        </div>
+      {/* In-flow CTA — never overlays listing cards at any scroll position */}
+      <div className="mt-8 flex justify-center border-t border-border pt-6">
+        <Button
+          type="button"
+          size="lg"
+          disabled={count === 0}
+          onClick={() => setBuyerStep("preferences")}
+          data-testid="request-tour-button"
+          className="min-w-[240px] bg-hs-teal text-base shadow-md hover:bg-hs-teal-dark disabled:opacity-50"
+        >
+          <CalendarRange className="size-5" />
+          Request a Tour{count > 0 ? ` (${count})` : ""}
+        </Button>
       </div>
     </section>
   );

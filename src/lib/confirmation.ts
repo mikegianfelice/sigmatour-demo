@@ -1,11 +1,13 @@
 import type {
+  AgentVerification,
   ItineraryStop,
   Property,
+  PropertyAgentState,
   TourPreferences,
   TourRequest,
 } from "./types";
 import { getProperty } from "./fixtures";
-import { timeStringToMinutes } from "./dates";
+import { minutesToTimeLabel, timeStringToMinutes } from "./dates";
 
 /**
  * Parse "YYYY-MM-DD h:mm AM/PM" (or 24h) from an itinerary stop label.
@@ -150,6 +152,62 @@ export function confirmationStatusLabel(req: TourRequest): string {
     return req.status;
   }
   return isPartialConfirmation(req) ? "confirmed_partial" : "confirmed";
+}
+
+/**
+ * Prevent marking a known outside-window home as verified available for the
+ * buyer's window unless the buyer has explicitly accepted that exception.
+ */
+export function coerceVerificationForBuyerWindow(
+  propertyId: string,
+  patch: Partial<PropertyAgentState>,
+  preferences: TourPreferences,
+  acceptedOutsideWindowIds: string[] = []
+): Partial<PropertyAgentState> {
+  if (patch.verification !== "verified_available") {
+    return patch;
+  }
+
+  const property = getProperty(propertyId);
+  if (!property?.showingWindow) {
+    // Unknown showings may be marked verified after simulated seller approval.
+    return patch;
+  }
+
+  if (propertyOverlapsBuyerWindow(property, preferences)) {
+    return patch;
+  }
+
+  if (acceptedOutsideWindowIds.includes(propertyId)) {
+    return patch;
+  }
+
+  const { start, end } = buyerWindowMinutes(preferences);
+  const windowLabel =
+    !Number.isNaN(start) && !Number.isNaN(end)
+      ? `${minutesToTimeLabel(start)}–${minutesToTimeLabel(end)}`
+      : "the buyer window";
+
+  return {
+    ...patch,
+    verification: "outside_buyer_window" as AgentVerification,
+    notes:
+      patch.notes ??
+      `Not verified for buyer window — mock showing ${property.showingWindow.label} is outside ${windowLabel}. Keep as conflict or propose an alternative the buyer must accept.`,
+  };
+}
+
+/** Whether Verified available is a valid selection for this property + window. */
+export function canMarkVerifiedAvailable(
+  propertyId: string,
+  preferences: TourPreferences,
+  acceptedOutsideWindowIds: string[] = []
+): boolean {
+  const property = getProperty(propertyId);
+  if (!property) return false;
+  if (!property.showingWindow) return true;
+  if (propertyOverlapsBuyerWindow(property, preferences)) return true;
+  return acceptedOutsideWindowIds.includes(propertyId);
 }
 
 /**

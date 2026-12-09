@@ -45,13 +45,20 @@ export function SubmitReview() {
   const priority = state.preferences.priorityPropertyId
     ? getProperty(state.preferences.priorityPropertyId)
     : null;
-  const conflictChoices = conflicts.map((c) => {
+  const choiceAssessments = result.assessments.filter(
+    (a) =>
+      a.feasibility === "conflict" ||
+      a.feasibility === "unknown_showing" ||
+      a.feasibility === "unknown_agent"
+  );
+  const conflictChoices = choiceAssessments.map((c) => {
     const explicit = state.conflictResolutions.find(
       (r) => r.propertyId === c.propertyId
     );
     return {
       propertyId: c.propertyId,
       action: explicit?.action ?? ("keep_for_agent" as const),
+      feasibility: c.feasibility,
     };
   });
 
@@ -158,7 +165,9 @@ export function SubmitReview() {
         </div>
 
         <div data-testid="review-conflict-choices">
-          <h2 className="font-semibold">Your conflict choices</h2>
+          <h2 className="font-semibold">
+            Your conflict &amp; unverified choices
+          </h2>
           {conflictChoices.length === 0 ? (
             <p className="text-sm text-muted-foreground">None flagged</p>
           ) : (
@@ -167,6 +176,10 @@ export function SubmitReview() {
                 <li key={r.propertyId}>
                   {getProperty(r.propertyId)?.shortName}:{" "}
                   {CONFLICT_ACTION_LABELS[r.action]}
+                  {r.feasibility === "unknown_showing" ||
+                  r.feasibility === "unknown_agent"
+                    ? " (unverified availability)"
+                    : ""}
                 </li>
               ))}
             </ul>

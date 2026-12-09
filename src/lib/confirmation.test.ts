@@ -1,5 +1,7 @@
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import {
+  canMarkVerifiedAvailable,
+  coerceVerificationForBuyerWindow,
   evaluateCanConfirm,
   isPartialConfirmation,
   itineraryStopWithinBuyerWindow,
@@ -217,5 +219,43 @@ describe("all-compatible scenario overrides", () => {
         id
       ).toBe(true);
     }
+  });
+});
+
+describe("coerceVerificationForBuyerWindow", () => {
+  beforeEach(() => setShowingOverrides(null));
+  afterEach(() => setShowingOverrides(null));
+
+  it("rejects verified_available for Princess on Saturday 10–4", () => {
+    expect(canMarkVerifiedAvailable("princess", saturdayPrefs)).toBe(false);
+    const coerced = coerceVerificationForBuyerWindow(
+      "princess",
+      { verification: "verified_available" },
+      saturdayPrefs
+    );
+    expect(coerced.verification).toBe("outside_buyer_window");
+  });
+
+  it("allows verified_available after buyer accepts the exception", () => {
+    expect(
+      canMarkVerifiedAvailable("princess", saturdayPrefs, ["princess"])
+    ).toBe(true);
+    const coerced = coerceVerificationForBuyerWindow(
+      "princess",
+      { verification: "verified_available" },
+      saturdayPrefs,
+      ["princess"]
+    );
+    expect(coerced.verification).toBe("verified_available");
+  });
+
+  it("allows verified_available for unknown Strand showings", () => {
+    expect(canMarkVerifiedAvailable("strand", saturdayPrefs)).toBe(true);
+    const coerced = coerceVerificationForBuyerWindow(
+      "strand",
+      { verification: "verified_available" },
+      saturdayPrefs
+    );
+    expect(coerced.verification).toBe("verified_available");
   });
 });

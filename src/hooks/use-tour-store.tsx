@@ -29,6 +29,7 @@ import {
 import { DEMO_SCENARIOS } from "@/lib/scenarios";
 import { evaluateFeasibility } from "@/lib/validation";
 import {
+  coerceVerificationForBuyerWindow,
   evaluateCanConfirm,
   isPartialConfirmation,
   outsideWindowStops,
@@ -401,6 +402,12 @@ export function TourStoreProvider({ children }: { children: ReactNode }) {
         const current = s.tourRequest.agentPropertyState[propertyId] ?? {
           verification: "pending" as const,
         };
+        const coerced = coerceVerificationForBuyerWindow(
+          propertyId,
+          patch,
+          s.tourRequest.preferences,
+          s.tourRequest.buyerAcceptedOutsideWindowIds ?? []
+        );
         return {
           ...s,
           tourRequest: {
@@ -411,7 +418,7 @@ export function TourStoreProvider({ children }: { children: ReactNode }) {
                 : s.tourRequest.status,
             agentPropertyState: {
               ...s.tourRequest.agentPropertyState,
-              [propertyId]: { ...current, ...patch },
+              [propertyId]: { ...current, ...coerced },
             },
             updatedAt: new Date().toISOString(),
           },

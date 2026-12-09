@@ -12,9 +12,13 @@ import {
 import { useTourStore } from "@/hooks/use-tour-store";
 import { DEMO_SCENARIOS } from "@/lib/scenarios";
 import { STATUS_LABELS } from "@/lib/fixtures";
+import { confirmationStatusLabel } from "@/lib/confirmation";
 
 export function AppHeader() {
   const { state, setView, resetDemo, applyScenario } = useTourStore();
+  const headerStatusKey = state.tourRequest
+    ? confirmationStatusLabel(state.tourRequest)
+    : null;
 
   return (
     <header className="hs-header text-white shadow-sm">
@@ -131,9 +135,12 @@ export function AppHeader() {
           <div className="hidden items-center gap-1.5 text-xs md:flex">
             <User className="size-3.5" />
             <span className="max-w-[110px] truncate">Alex Rivera</span>
-            {state.tourRequest ? (
-              <span className="rounded bg-white/20 px-1.5 py-0.5 text-[10px]">
-                {STATUS_LABELS[state.tourRequest.status]}
+            {headerStatusKey ? (
+              <span
+                className="rounded bg-white/20 px-1.5 py-0.5 text-[10px]"
+                data-testid="header-status-chip"
+              >
+                {STATUS_LABELS[headerStatusKey] ?? headerStatusKey}
               </span>
             ) : null}
           </div>
