@@ -177,7 +177,6 @@ export function getDefaultPreferences(from: Date = new Date()): TourPreferences 
     priorityPropertyId: null,
     instructions: "",
     contactMethod: "email",
-    naturalLanguageInput: "",
   };
 }
 

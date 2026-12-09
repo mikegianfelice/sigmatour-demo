@@ -34,8 +34,6 @@ export function createGuidedDemoState(): AppState {
       priorityPropertyId: "salisbury",
       instructions:
         "I can see these homes Saturday between 10 and 4, but Salisbury is my favourite.",
-      naturalLanguageInput:
-        "I can see these homes Saturday between 10 and 4, but Salisbury is my favourite.",
     },
     demoScenario: "default_all_fit",
     showingOverrides: { ...ALL_COMPATIBLE_SHOWING_OVERRIDES },

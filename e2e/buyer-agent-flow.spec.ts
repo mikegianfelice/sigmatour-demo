@@ -234,15 +234,4 @@ test.describe("SigmaTour buyer → agent workflow", () => {
       /Cancelled/i
     );
   });
-
-  test("optional NL parse still fills Saturday 10–4", async ({ page }) => {
-    await page.getByTestId("clear-selection").click();
-    await page.getByTestId("select-all").click();
-    await page.getByTestId("request-tour-button").click();
-    await page.getByTestId("nl-input").fill(
-      "I can see these homes Saturday between 10 and 4, but Salisbury is my favourite."
-    );
-    await page.getByTestId("parse-nl").click();
-    await expect(page.getByText(/Extracted for review|Parsed/i)).toBeVisible();
-  });
 });

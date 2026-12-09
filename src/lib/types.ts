@@ -80,7 +80,6 @@ export interface TourPreferences {
   priorityPropertyId: string | null;
   instructions: string;
   contactMethod: ContactMethod;
-  naturalLanguageInput: string;
 }
 
 export interface ConflictResolution {
@@ -158,18 +157,6 @@ export interface FeasibilityResult {
   totalEstimatedMinutes: number;
   availableWindowMinutes: number;
   canProceed: boolean;
-}
-
-export interface ParsedPreferences {
-  understood: boolean;
-  preferredDate?: string;
-  earliestTime?: string;
-  latestTime?: string;
-  flexible?: boolean;
-  priorityPropertyId?: string | null;
-  instructions?: string;
-  message: string;
-  extracted: Record<string, string>;
 }
 
 /** Per-property mock showing window overrides for demo scenarios. */
