@@ -95,7 +95,7 @@ export function TourPreferences() {
               Parse expression
             </Button>
             <p className="text-xs text-muted-foreground">
-              Optional shortcut that fills the form from a short phrase (not AI).
+              Optional shortcut that fills the form from a short phrase.
             </p>
           </div>
           {parseMessage ? (

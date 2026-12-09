@@ -13,9 +13,24 @@ export const DEFAULT_DEMO_PROPERTY_IDS = [
   "strand",
 ] as const;
 
+function outsideWindowNotes(
+  showingLabel: string,
+  preferences: TourRequest["preferences"]
+): string {
+  const start = timeStringToMinutes(preferences.earliestTime);
+  const end = timeStringToMinutes(preferences.latestTime);
+  const windowLabel =
+    !Number.isNaN(start) && !Number.isNaN(end)
+      ? `${minutesToTimeLabel(start)}–${minutesToTimeLabel(end)}`
+      : "your requested hours";
+  return `Showing window ${showingLabel} is outside ${windowLabel}. Not marked available for this request unless you accept an exception.`;
+}
+
 /**
- * Deterministic verification map for the current fixtures + buyer window.
- * Outside-window homes stay outside_buyer_window (never verified available).
+ * Deterministic verification map for pending homes.
+ * Explicit agent choices (anything other than pending) are preserved, except
+ * verified_available is still coerced away when the known window misses the
+ * buyer window and the buyer has not accepted that exception.
  */
 export function buildMockVerificationMap(
   req: TourRequest
@@ -29,6 +44,28 @@ export function buildMockVerificationMap(
     if (req.excludedPropertyIds.includes(id)) continue;
     const p = getProperty(id);
     if (!p) continue;
+
+    const current = req.agentPropertyState[id];
+    const hasExplicitChoice =
+      current?.verification && current.verification !== "pending";
+
+    if (hasExplicitChoice) {
+      if (
+        current.verification === "verified_available" &&
+        !canMarkVerifiedAvailable(id, req.preferences, accepted)
+      ) {
+        next[id] = {
+          verification: "outside_buyer_window",
+          notes: p.showingWindow
+            ? outsideWindowNotes(p.showingWindow.label, req.preferences)
+            : current.notes,
+        };
+      } else {
+        // Keep the agent's manual decision and notes as-is.
+        next[id] = { ...current };
+      }
+      continue;
+    }
 
     if (!p.showingWindow) {
       next[id] = {
@@ -48,15 +85,9 @@ export function buildMockVerificationMap(
         notes: `Available within your window (${p.showingWindow.label}).`,
       };
     } else {
-      const start = timeStringToMinutes(req.preferences.earliestTime);
-      const end = timeStringToMinutes(req.preferences.latestTime);
-      const windowLabel =
-        !Number.isNaN(start) && !Number.isNaN(end)
-          ? `${minutesToTimeLabel(start)}–${minutesToTimeLabel(end)}`
-          : "your requested hours";
       next[id] = {
         verification: "outside_buyer_window",
-        notes: `Showing window ${p.showingWindow.label} is outside ${windowLabel}. Not marked available for this request unless you accept an exception.`,
+        notes: outsideWindowNotes(p.showingWindow.label, req.preferences),
       };
     }
   }

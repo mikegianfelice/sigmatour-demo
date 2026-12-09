@@ -143,7 +143,7 @@ export function AppHeader() {
             >
               <SelectTrigger
                 size="sm"
-                className="h-7 w-[168px] border-white/20 bg-transparent text-[11px] text-white/90"
+                className="h-7 w-[170px] border-white/50 bg-white text-[11px] font-medium text-hs-teal-dark shadow-sm hover:bg-white/95 [&_[data-slot=select-value]]:text-hs-teal-dark [&_[data-placeholder]]:text-hs-teal-dark/80"
                 aria-label="Load sample scenario"
                 data-testid="sample-scenario"
               >
@@ -161,12 +161,12 @@ export function AppHeader() {
             </Select>
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="sm"
               onClick={resetDemo}
               aria-label="Reset Demo"
               data-testid="reset-demo"
-              className="h-7 px-2 text-[11px] text-white/85 hover:bg-white/10 hover:text-white"
+              className="h-7 border-white/50 bg-white/15 px-2 text-[11px] font-medium text-white hover:bg-white hover:text-hs-teal-dark"
             >
               <RotateCcw className="size-3" />
               Reset

@@ -2,21 +2,22 @@ import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import {
   canMarkVerifiedAvailable,
   coerceVerificationForBuyerWindow,
+  confirmationStatusLabel,
   evaluateCanConfirm,
   isPartialConfirmation,
   itineraryStopWithinBuyerWindow,
   parseProposedTimeMinutes,
   propertyOverlapsBuyerWindow,
 } from "./confirmation";
+import { buildMockVerificationMap } from "./demo-path";
 import {
+  ALL_COMPATIBLE_SHOWING_OVERRIDES,
   getDefaultPreferences,
   getProperty,
   setShowingOverrides,
-  ALL_COMPATIBLE_SHOWING_OVERRIDES,
+  STATUS_LABELS,
 } from "./fixtures";
 import { createTourRequestDraft } from "./storage";
-import { confirmationStatusLabel } from "./confirmation";
-import { STATUS_LABELS } from "./fixtures";
 
 const saturdayPrefs = {
   ...getDefaultPreferences(new Date("2026-12-08T12:00:00")),
@@ -219,6 +220,43 @@ describe("all-compatible scenario overrides", () => {
         id
       ).toBe(true);
     }
+  });
+});
+
+describe("buildMockVerificationMap preserves explicit agent choices", () => {
+  beforeEach(() => setShowingOverrides(null));
+  afterEach(() => setShowingOverrides(null));
+
+  it("keeps Strand verified_available instead of resetting seller approval", () => {
+    const req = createTourRequestDraft({
+      selectedPropertyIds: ["salisbury", "strand"],
+      preferences: saturdayPrefs,
+      status: "under_review",
+      agentPropertyState: {
+        salisbury: { verification: "pending" },
+        strand: {
+          verification: "verified_available",
+          notes: "Availability confirmed for this proposal.",
+        },
+      },
+    });
+    const map = buildMockVerificationMap(req);
+    expect(map.strand?.verification).toBe("verified_available");
+    expect(map.strand?.notes).toMatch(/Availability confirmed/i);
+    expect(map.salisbury?.verification).toBe("verified_available");
+  });
+
+  it("still coerces outside-window verified_available without buyer exception", () => {
+    const req = createTourRequestDraft({
+      selectedPropertyIds: ["princess"],
+      preferences: saturdayPrefs,
+      status: "under_review",
+      agentPropertyState: {
+        princess: { verification: "verified_available" },
+      },
+    });
+    const map = buildMockVerificationMap(req);
+    expect(map.princess?.verification).toBe("outside_buyer_window");
   });
 });
 

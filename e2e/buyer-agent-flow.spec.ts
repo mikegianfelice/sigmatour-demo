@@ -127,8 +127,22 @@ test.describe("SigmaTour buyer → agent workflow", () => {
     ).toHaveCount(0);
     await page.keyboard.press("Escape");
 
+    // Manual Strand availability must survive the next recommended click
+    await expect(page.getByTestId("verify-strand")).toContainText(
+      /Needs seller approval/i
+    );
+    await page.getByTestId("verify-strand").click();
+    await page.getByRole("option", { name: /^Available$/i }).click();
+    await expect(page.getByTestId("verify-strand")).toContainText(/^Available$/i);
+    await page.getByTestId("send-itinerary").click();
+    await expect(page.getByTestId("verify-strand")).toContainText(/^Available$/i);
+    await expect(page.getByTestId("agent-property-strand")).not.toContainText(
+      /Seller approval is still needed/i
+    );
+
     await page.getByTestId("agent-view-buyer").click();
     await expect(page.getByTestId("proposed-itinerary")).toBeVisible();
+    await expect(page.getByTestId("proposed-itinerary")).toContainText(/Strand/i);
     await expect(page.getByTestId("proposed-itinerary")).not.toContainText(
       /5:00 PM|Princess/i
     );
