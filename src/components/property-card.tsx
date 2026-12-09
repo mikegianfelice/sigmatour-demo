@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import {
   Bath,
   BedDouble,
@@ -11,6 +10,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import type { Property } from "@/lib/types";
 import { formatCurrency } from "@/lib/dates";
+import { assetPath } from "@/lib/paths";
 import { cn } from "@/lib/utils";
 
 interface PropertyCardProps {
@@ -51,13 +51,11 @@ export function PropertyCard({
       tabIndex={selectable ? 0 : undefined}
     >
       <div className={cn("relative", compact ? "h-36" : "h-48")}>
-        <Image
-          src={property.image}
+        {/* eslint-disable-next-line @next/next/no-img-element -- static GH Pages needs explicit basePath */}
+        <img
+          src={assetPath(property.image)}
           alt={`Photo of ${property.address}`}
-          fill
-          className="object-cover"
-          sizes="(max-width: 768px) 100vw, 50vw"
-          priority={property.id === "salisbury"}
+          className="absolute inset-0 h-full w-full object-cover"
         />
         {selectable ? (
           <div

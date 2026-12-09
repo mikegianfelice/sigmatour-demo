@@ -4,18 +4,20 @@ import type { NextConfig } from "next";
 const isGitHubPages = process.env.GITHUB_PAGES === "true";
 const repoName = process.env.GITHUB_REPOSITORY?.split("/")[1] ?? "sigmatour-demo";
 
+const basePath = isGitHubPages ? `/${repoName}` : "";
+
 const nextConfig: NextConfig = {
   output: "export",
   images: {
     unoptimized: true,
   },
   trailingSlash: true,
-  ...(isGitHubPages
-    ? {
-        basePath: `/${repoName}`,
-        assetPrefix: `/${repoName}/`,
-      }
-    : {}),
+  basePath: basePath || undefined,
+  assetPrefix: basePath ? `${basePath}/` : undefined,
+  // next/image does not always prefix public assets under basePath on static export
+  env: {
+    NEXT_PUBLIC_BASE_PATH: basePath,
+  },
   allowedDevOrigins: ["127.0.0.1", "localhost"],
   turbopack: {
     rules: {
