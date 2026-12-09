@@ -28,6 +28,12 @@ import {
 } from "@/lib/storage";
 import { DEMO_SCENARIOS } from "@/lib/scenarios";
 import { evaluateFeasibility } from "@/lib/validation";
+import {
+  evaluateCanConfirm,
+  isPartialConfirmation,
+  outsideWindowStops,
+} from "@/lib/confirmation";
+import { setShowingOverrides } from "@/lib/fixtures";
 
 interface TourStoreValue {
   state: AppState;
@@ -42,7 +48,13 @@ interface TourStoreValue {
   clearConflictResolutions: () => void;
   submitRequest: () => { ok: boolean; reason?: string };
   cancelRequest: () => void;
-  buyerRespondToProposal: (response: "accept" | "request_changes") => void;
+  buyerRespondToProposal: (
+    response: "accept" | "request_changes",
+    options?: {
+      note?: string;
+      acceptOutsideWindowIds?: string[];
+    }
+  ) => { ok: boolean; reason?: string };
   agentUpdateStatus: (status: TourRequest["status"]) => void;
   agentSetPropertyState: (
     propertyId: string,
@@ -75,6 +87,7 @@ function readState(): AppState {
 }
 
 function writeState(next: AppState) {
+  setShowingOverrides(next.showingOverrides);
   memoryState = next;
   saveState(next);
   emit();
@@ -201,15 +214,34 @@ export function TourStoreProvider({ children }: { children: ReactNode }) {
         .filter((r) => r.action === "request_separately")
         .map((r) => r.propertyId);
 
+      // Persist implicit keep_for_agent choices for flagged conflicts / unknowns
+      const conflictResolutions = [...s.conflictResolutions];
+      for (const a of feasibility.assessments) {
+        if (
+          a.feasibility !== "conflict" &&
+          a.feasibility !== "unknown_showing"
+        ) {
+          continue;
+        }
+        if (conflictResolutions.some((r) => r.propertyId === a.propertyId)) {
+          continue;
+        }
+        conflictResolutions.push({
+          propertyId: a.propertyId,
+          action: "keep_for_agent",
+        });
+      }
+
       const now = new Date().toISOString();
       const tourRequest = createTourRequestDraft({
         selectedPropertyIds: s.selectedPropertyIds.filter(
           (id) => !removed.includes(id)
         ),
         preferences: s.preferences,
-        conflictResolutions: s.conflictResolutions,
+        conflictResolutions,
         excludedPropertyIds: removed,
         separatelyScheduledIds: separate,
+        provisionalOrder: feasibility.provisionalOrder,
         status: "requested",
         submissionKey: key,
         lastSubmittedAt: now,
@@ -240,59 +272,92 @@ export function TourStoreProvider({ children }: { children: ReactNode }) {
   }, [update]);
 
   const buyerRespondToProposal = useCallback(
-    (response: "accept" | "request_changes") => {
+    (
+      response: "accept" | "request_changes",
+      options?: {
+        note?: string;
+        acceptOutsideWindowIds?: string[];
+      }
+    ): { ok: boolean; reason?: string } => {
+      let result: { ok: boolean; reason?: string } = { ok: true };
       update((s) => {
-        if (!s.tourRequest) return s;
+        if (!s.tourRequest) {
+          result = { ok: false, reason: "No request" };
+          return s;
+        }
         if (response === "request_changes") {
+          const note = (options?.note ?? "").trim();
+          if (!note) {
+            result = {
+              ok: false,
+              reason: "Add a short note describing what should change.",
+            };
+            return s;
+          }
+          const stamped = `Buyer change request: ${note}`;
+          result = { ok: true };
           return {
             ...s,
             tourRequest: {
               ...s.tourRequest,
               status: "under_review",
               updatedAt: new Date().toISOString(),
+              buyerChangeRequestNote: note,
               agentNotes:
                 (s.tourRequest.agentNotes
                   ? s.tourRequest.agentNotes + "\n"
-                  : "") +
-                "Buyer declined the proposed alternative and requested changes.",
+                  : "") + stamped,
             },
           };
         }
 
-        const unresolvedApprovals = Object.entries(
-          s.tourRequest.agentPropertyState
-        ).filter(([, v]) =>
-          ["pending", "seller_approval_needed"].includes(v.verification)
-        );
-        const unavailable = Object.entries(
-          s.tourRequest.agentPropertyState
-        ).filter(([, v]) =>
-          ["unavailable", "agent_unavailable"].includes(v.verification)
-        );
-        const included = s.tourRequest.selectedPropertyIds.filter(
-          (id) =>
-            !s.tourRequest!.excludedPropertyIds.includes(id) &&
-            !s.tourRequest!.separatelyScheduledIds.includes(id) &&
-            !unavailable.some(([pid]) => pid === id)
-        );
-
-        if (unresolvedApprovals.some(([id]) => included.includes(id))) {
+        const acceptOutside = options?.acceptOutsideWindowIds ?? [];
+        const confirmCheck = evaluateCanConfirm(s.tourRequest, {
+          acceptOutsideWindowIds: acceptOutside,
+        });
+        if (!confirmCheck.ok) {
+          result = confirmCheck;
           return s;
         }
 
+        const outside = outsideWindowStops(
+          s.tourRequest.proposedItinerary,
+          s.tourRequest.preferences
+        );
+        const outsideIds = outside.map((s) => s.propertyId);
+        const missingAcceptance = outsideIds.filter(
+          (id) => !acceptOutside.includes(id)
+        );
+        if (missingAcceptance.length > 0) {
+          result = {
+            ok: false,
+            reason:
+              "Accept the outside-window exception for proposed times beyond your availability, or ask the agent to revise.",
+          };
+          return s;
+        }
+
+        const nextRequest: TourRequest = {
+          ...s.tourRequest,
+          status: "confirmed",
+          buyerAcceptedOutsideWindowIds: [
+            ...new Set([
+              ...(s.tourRequest.buyerAcceptedOutsideWindowIds ?? []),
+              ...acceptOutside,
+            ]),
+          ],
+          buyerAcceptedPartial: false,
+          updatedAt: new Date().toISOString(),
+        };
+        nextRequest.buyerAcceptedPartial = isPartialConfirmation(nextRequest);
+
+        result = { ok: true };
         return {
           ...s,
-          tourRequest: {
-            ...s.tourRequest,
-            status: "confirmed",
-            buyerAcceptedPartial:
-              unavailable.length > 0 ||
-              s.tourRequest.excludedPropertyIds.length > 0 ||
-              s.tourRequest.separatelyScheduledIds.length > 0,
-            updatedAt: new Date().toISOString(),
-          },
+          tourRequest: nextRequest,
         };
       });
+      return result;
     },
     [update]
   );
@@ -301,6 +366,21 @@ export function TourStoreProvider({ children }: { children: ReactNode }) {
     (status: TourRequest["status"]) => {
       update((s) => {
         if (!s.tourRequest) return s;
+        if (s.tourRequest.status === "confirmed" && status === "confirmed") {
+          return s;
+        }
+        if (status === "confirmed") {
+          const check = evaluateCanConfirm(s.tourRequest);
+          if (!check.ok) return s;
+          const next: TourRequest = {
+            ...s.tourRequest,
+            status: "confirmed",
+            buyerAcceptedPartial: isPartialConfirmation(s.tourRequest),
+            updatedAt: new Date().toISOString(),
+          };
+          next.buyerAcceptedPartial = isPartialConfirmation(next);
+          return { ...s, tourRequest: next };
+        }
         return {
           ...s,
           tourRequest: {
@@ -390,6 +470,7 @@ export function TourStoreProvider({ children }: { children: ReactNode }) {
   const resetDemo = useCallback(() => {
     clearState();
     memoryState = createInitialState();
+    setShowingOverrides(null);
     emit();
   }, []);
 
@@ -400,24 +481,7 @@ export function TourStoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const canConfirm = useMemo(() => {
-    const req = state.tourRequest;
-    if (!req || !req.proposedItinerary?.length) return false;
-    const itineraryIds = new Set(
-      req.proposedItinerary.map((s) => s.propertyId)
-    );
-    for (const id of itineraryIds) {
-      const v = req.agentPropertyState[id]?.verification;
-      if (
-        !v ||
-        v === "pending" ||
-        v === "seller_approval_needed" ||
-        v === "unavailable" ||
-        v === "agent_unavailable"
-      ) {
-        return false;
-      }
-    }
-    return true;
+    return evaluateCanConfirm(state.tourRequest).ok;
   }, [state.tourRequest]);
 
   const value: TourStoreValue = {

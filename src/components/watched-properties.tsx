@@ -17,7 +17,10 @@ export function WatchedProperties() {
   const count = state.selectedPropertyIds.length;
 
   return (
-    <section className="mx-auto max-w-6xl px-4 py-6" data-testid="watched-properties">
+    <section
+      className="relative mx-auto max-w-6xl px-4 pb-28 pt-6"
+      data-testid="watched-properties"
+    >
       <div className="hs-hero-strip mb-6 rounded-xl px-5 py-6 text-white sm:px-8">
         <h1 className="text-xl font-bold sm:text-2xl">Watched Properties</h1>
         <p className="mt-1 max-w-2xl text-sm text-white/90">
@@ -34,6 +37,9 @@ export function WatchedProperties() {
           </h2>
           <p className="text-sm text-muted-foreground">
             London – East G · {PROPERTIES.length} fictional listings
+            {state.demoScenario === "all_compatible"
+              ? " · Sample: all four fit Saturday 10–4"
+              : ""}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -69,24 +75,28 @@ export function WatchedProperties() {
         ))}
       </div>
 
-      <div className="sticky bottom-4 z-20 mt-6 flex justify-center">
-        <Button
-          type="button"
-          size="lg"
-          disabled={count === 0}
-          onClick={() => setBuyerStep("preferences")}
-          data-testid="request-tour-button"
-          className="min-w-[240px] bg-hs-teal text-base shadow-lg hover:bg-hs-teal-dark disabled:opacity-50"
-        >
-          <CalendarRange className="size-5" />
-          Request a Tour{count > 0 ? ` (${count})` : ""}
-        </Button>
-      </div>
       {count === 0 ? (
-        <p className="mt-3 text-center text-sm text-muted-foreground">
+        <p className="mt-6 text-center text-sm text-muted-foreground">
           Select at least one property to continue.
         </p>
       ) : null}
+
+      {/* Fixed CTA with reserved section padding so it does not cover listing cards */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 border-t border-border/60 bg-[#f7f9fa]/95 backdrop-blur-sm">
+        <div className="pointer-events-auto mx-auto flex max-w-6xl justify-center px-4 py-3">
+          <Button
+            type="button"
+            size="lg"
+            disabled={count === 0}
+            onClick={() => setBuyerStep("preferences")}
+            data-testid="request-tour-button"
+            className="min-w-[240px] bg-hs-teal text-base shadow-lg hover:bg-hs-teal-dark disabled:opacity-50"
+          >
+            <CalendarRange className="size-5" />
+            Request a Tour{count > 0 ? ` (${count})` : ""}
+          </Button>
+        </div>
+      </div>
     </section>
   );
 }

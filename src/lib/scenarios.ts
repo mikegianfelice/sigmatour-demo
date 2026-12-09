@@ -1,6 +1,10 @@
 import type { AppState } from "./types";
 import { createInitialState, createTourRequestDraft } from "./storage";
-import { getDefaultPreferences } from "./fixtures";
+import {
+  ALL_COMPATIBLE_SHOWING_OVERRIDES,
+  getDefaultPreferences,
+  setShowingOverrides,
+} from "./fixtures";
 import { getDefaultPreferredDate } from "./dates";
 
 export interface DemoScenario {
@@ -10,15 +14,59 @@ export interface DemoScenario {
   apply: () => AppState;
 }
 
+function withOverrides(state: AppState): AppState {
+  setShowingOverrides(state.showingOverrides);
+  return state;
+}
+
+function applyConflictSaturday(): AppState {
+  const base = createInitialState();
+  return withOverrides({
+    ...base,
+    selectedPropertyIds: ["salisbury", "piccadilly", "princess", "strand"],
+    preferences: {
+      ...getDefaultPreferences(),
+      preferredDate: getDefaultPreferredDate(),
+      earliestTime: "10:00",
+      latestTime: "16:00",
+      priorityPropertyId: "salisbury",
+      naturalLanguageInput:
+        "I can see these homes Saturday between 10 and 4, but Salisbury is my favourite.",
+      instructions:
+        "I can see these homes Saturday between 10 and 4, but Salisbury is my favourite.",
+    },
+    buyerStep: "preferences",
+    demoScenario: "conflict_default",
+    showingOverrides: null,
+  });
+}
+
 export const DEMO_SCENARIOS: DemoScenario[] = [
   {
-    id: "happy_path",
-    label: "Saturday 10–4 (default)",
+    id: "conflict_default",
+    label: "Saturday 10–4 (conflicts)",
     description:
-      "All four watched homes selected with Saturday 10 AM–4 PM — ready for feasibility review.",
+      "Default interview path: Salisbury & Piccadilly fit, Princess after 5 PM conflicts, Strand unverified.",
+    apply: applyConflictSaturday,
+  },
+  {
+    id: "happy_path",
+    label: "Saturday 10–4 (legacy alias)",
+    description:
+      "Alias of the conflict sample — kept so existing demos and deep links still work.",
+    apply: () => {
+      const state = applyConflictSaturday();
+      return { ...state, demoScenario: "happy_path" };
+    },
+  },
+  {
+    id: "all_compatible",
+    label: "Saturday 10–4 (all fit)",
+    description:
+      "All four homes have mock windows inside Saturday 10 AM–4 PM — no Princess conflict.",
     apply: () => {
       const base = createInitialState();
-      return {
+      return withOverrides({
         ...base,
         selectedPropertyIds: ["salisbury", "piccadilly", "princess", "strand"],
         preferences: {
@@ -28,13 +76,14 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
           latestTime: "16:00",
           priorityPropertyId: "salisbury",
           naturalLanguageInput:
-            "I can see these homes Saturday between 10 and 4, but Salisbury is my favourite.",
+            "I can see all four homes Saturday between 10 and 4 — Salisbury first if possible.",
           instructions:
-            "I can see these homes Saturday between 10 and 4, but Salisbury is my favourite.",
+            "I can see all four homes Saturday between 10 and 4 — Salisbury first if possible.",
         },
         buyerStep: "preferences",
-        demoScenario: "happy_path",
-      };
+        demoScenario: "all_compatible",
+        showingOverrides: { ...ALL_COMPATIBLE_SHOWING_OVERRIDES },
+      });
     },
   },
   {
@@ -43,7 +92,7 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
     description: "Triggers typical-hours soft guardrail warning.",
     apply: () => {
       const base = createInitialState();
-      return {
+      return withOverrides({
         ...base,
         selectedPropertyIds: ["salisbury", "piccadilly"],
         preferences: {
@@ -53,7 +102,8 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
         },
         buyerStep: "preferences",
         demoScenario: "early_morning",
-      };
+        showingOverrides: null,
+      });
     },
   },
   {
@@ -84,10 +134,11 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
           { propertyId: "princess", action: "keep_for_agent" },
         ],
         separatelyScheduledIds: [],
+        provisionalOrder: ["salisbury", "piccadilly", "princess", "strand"],
         submissionKey: "demo-submitted",
         lastSubmittedAt: now,
       });
-      return {
+      return withOverrides({
         ...base,
         selectedPropertyIds,
         preferences,
@@ -95,7 +146,8 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
         tourRequest,
         buyerStep: "status",
         demoScenario: "requested",
-      };
+        showingOverrides: null,
+      });
     },
   },
 ];

@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, afterEach } from "vitest";
 import { evaluateFeasibility, validatePreferences } from "./validation";
-import { getDefaultPreferences } from "./fixtures";
+import {
+  ALL_COMPATIBLE_SHOWING_OVERRIDES,
+  getDefaultPreferences,
+  setShowingOverrides,
+} from "./fixtures";
 import { parseNaturalLanguage } from "./nl-parser";
 
 const saturdayPrefs = {
@@ -38,6 +42,8 @@ describe("validatePreferences", () => {
 
 describe("evaluateFeasibility — Saturday 10–4 default", () => {
   const ids = ["salisbury", "piccadilly", "princess", "strand"];
+
+  afterEach(() => setShowingOverrides(null));
 
   it("marks Salisbury and Piccadilly compatible, Princess conflict, Strand unknown", () => {
     const result = evaluateFeasibility(ids, saturdayPrefs, [], {
@@ -92,6 +98,20 @@ describe("evaluateFeasibility — Saturday 10–4 default", () => {
     expect(result.assessments.map((a) => a.propertyId).sort()).toEqual(
       [...ids].sort()
     );
+  });
+
+  it("marks all four compatible under the all-fit showing overrides", () => {
+    setShowingOverrides(ALL_COMPATIBLE_SHOWING_OVERRIDES);
+    const result = evaluateFeasibility(ids, saturdayPrefs, [], {
+      today: new Date("2026-12-08"),
+    });
+    const byId = Object.fromEntries(
+      result.assessments.map((a) => [a.propertyId, a.feasibility])
+    );
+    expect(byId.salisbury).toBe("compatible");
+    expect(byId.piccadilly).toBe("compatible");
+    expect(byId.princess).toBe("compatible");
+    expect(byId.strand).toBe("compatible");
   });
 });
 

@@ -8,7 +8,7 @@ test.describe("SigmaTour buyer → agent workflow", () => {
     await expect(page.getByTestId("watched-properties")).toBeVisible();
   });
 
-  test("happy path: select, submit, agent proposes, buyer accepts after verification", async ({
+  test("happy path: select, submit, agent proposes, buyer accepts partial after verification", async ({
     page,
   }) => {
     await page.getByTestId("select-all").click();
@@ -37,11 +37,16 @@ test.describe("SigmaTour buyer → agent workflow", () => {
     );
 
     await page.getByTestId("continue-review").click();
+    await expect(page.getByTestId("review-provisional-order")).toContainText(
+      /Salisbury/i
+    );
+    await expect(page.getByTestId("review-alternative-date")).toBeVisible();
     await page.getByTestId("submit-request").click();
     await expect(page.getByTestId("request-status")).toBeVisible();
     await expect(page.getByTestId("request-status-badge")).toContainText(
       /Requested/i
     );
+    await expect(page.getByTestId("request-pending-banner")).toBeVisible();
 
     // Persistence across refresh
     await page.reload();
@@ -51,24 +56,81 @@ test.describe("SigmaTour buyer → agent workflow", () => {
 
     await page.getByRole("button", { name: "Agent", exact: true }).first().click();
     await expect(page.getByTestId("agent-workspace")).toBeVisible();
+    await expect(page.getByTestId("agent-alternative-date")).toBeVisible();
+    await expect(page.getByTestId("agent-provisional-order")).toContainText(
+      /Salisbury/i
+    );
+
     await page.getByTestId("verify-fixtures").click();
+    // Princess must NOT be verified available for the buyer window
+    await expect(page.getByTestId("verify-princess")).toContainText(
+      /Outside buyer window/i
+    );
     // Strand still needs seller approval — mark verified for demo confirm path
     await page.getByTestId("verify-strand").click();
-    await page.getByRole("option", { name: "Verified available" }).click();
-    // Princess conflict: mark separately by verifying evening alternative as available after agent resolution
-    await page.getByTestId("verify-princess").click();
     await page.getByRole("option", { name: "Verified available" }).click();
 
     await page.getByTestId("send-itinerary").click();
     await expect(page.getByTestId("agent-status-badge")).toContainText(
       /Changes proposed/i
     );
+    await expect(page.getByTestId("agent-action-message")).toContainText(
+      /Princess/i
+    );
 
     await page.getByRole("button", { name: "Buyer", exact: true }).first().click();
     await expect(page.getByTestId("proposed-itinerary")).toBeVisible();
+    await expect(page.getByTestId("proposed-itinerary")).not.toContainText(
+      /5:00 PM/i
+    );
     await page.getByTestId("accept-itinerary").click();
     await expect(page.getByTestId("request-status-badge")).toContainText(
-      /Confirmed/i
+      /Confirmed \(partial\)/i
+    );
+    await expect(page.getByTestId("confirmed-banner")).toBeVisible();
+    await expect(page.getByTestId("request-pending-banner")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Agent", exact: true }).first().click();
+    await expect(page.getByTestId("agent-confirm")).toBeDisabled();
+    await expect(page.getByTestId("agent-confirm")).toContainText(
+      /Already confirmed/i
+    );
+  });
+
+  test("buyer change request requires a note and surfaces it to the agent", async ({
+    page,
+  }) => {
+    await page.getByTestId("select-all").click();
+    await page.getByTestId("request-tour-button").click();
+    await page.getByTestId("continue-feasibility").click();
+    await page.getByTestId("continue-review").click();
+    await page.getByTestId("submit-request").click();
+
+    await page.getByRole("button", { name: "Agent", exact: true }).first().click();
+    await page.getByTestId("verify-fixtures").click();
+    await page.getByTestId("verify-strand").click();
+    await page.getByRole("option", { name: "Verified available" }).click();
+    await page.getByTestId("send-itinerary").click();
+
+    await page.getByRole("button", { name: "Buyer", exact: true }).first().click();
+    await page.getByTestId("request-changes").click();
+    await expect(page.getByTestId("change-error")).toContainText(/note/i);
+
+    await page
+      .getByTestId("change-request-note")
+      .fill("Please drop Princess and try Sunday for Strand.");
+    await page.getByTestId("request-changes").click();
+    await expect(page.getByTestId("change-ack")).toBeVisible();
+    await expect(page.getByTestId("buyer-change-note-echo")).toContainText(
+      /drop Princess/i
+    );
+    await expect(page.getByTestId("request-status-badge")).toContainText(
+      /Under review/i
+    );
+
+    await page.getByRole("button", { name: "Agent", exact: true }).first().click();
+    await expect(page.getByTestId("agent-buyer-change-note")).toContainText(
+      /drop Princess/i
     );
   });
 
@@ -120,6 +182,19 @@ test.describe("SigmaTour buyer → agent workflow", () => {
     await page.getByTestId("cancel-request").click();
     await expect(page.getByTestId("request-status-badge")).toContainText(
       /Cancelled/i
+    );
+  });
+
+  test("all-fit sample scenario has no Princess conflict", async ({ page }) => {
+    await page.getByTestId("sample-scenario").click();
+    await page.getByRole("option", { name: /all fit/i }).click();
+    await expect(page.getByTestId("tour-preferences")).toBeVisible();
+    await page.getByTestId("continue-feasibility").click();
+    await expect(page.getByTestId("assessment-princess")).toContainText(
+      /compatible/i
+    );
+    await expect(page.getByTestId("assessment-strand")).toContainText(
+      /compatible/i
     );
   });
 });

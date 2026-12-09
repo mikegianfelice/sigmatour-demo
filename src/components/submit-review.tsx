@@ -5,7 +5,7 @@ import { ArrowLeft, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useTourStore } from "@/hooks/use-tour-store";
-import { getProperty } from "@/lib/fixtures";
+import { CONFLICT_ACTION_LABELS, getProperty } from "@/lib/fixtures";
 import { formatDisplayDate, minutesToTimeLabel, timeStringToMinutes } from "@/lib/dates";
 import { evaluateFeasibility } from "@/lib/validation";
 
@@ -45,6 +45,15 @@ export function SubmitReview() {
   const priority = state.preferences.priorityPropertyId
     ? getProperty(state.preferences.priorityPropertyId)
     : null;
+  const conflictChoices = conflicts.map((c) => {
+    const explicit = state.conflictResolutions.find(
+      (r) => r.propertyId === c.propertyId
+    );
+    return {
+      propertyId: c.propertyId,
+      action: explicit?.action ?? ("keep_for_agent" as const),
+    };
+  });
 
   const onSubmit = () => {
     const res = submitRequest();
@@ -105,7 +114,7 @@ export function SubmitReview() {
             {state.preferences.flexible ? " · Flexible" : ""}
           </p>
           {state.preferences.alternativeDate ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground" data-testid="review-alternative-date">
               Alternative: {formatDisplayDate(state.preferences.alternativeDate)}
             </p>
           ) : null}
@@ -118,6 +127,23 @@ export function SubmitReview() {
           </p>
         </div>
 
+        <div data-testid="review-provisional-order">
+          <h2 className="font-semibold">Provisional visit order</h2>
+          {result.provisionalOrder.length === 0 ? (
+            <p className="text-sm text-muted-foreground">None</p>
+          ) : (
+            <p className="text-sm">
+              {result.provisionalOrder
+                .map((id) => getProperty(id)?.shortName)
+                .join(" → ")}
+              <span className="text-muted-foreground">
+                {" "}
+                (discussion only — not optimized)
+              </span>
+            </p>
+          )}
+        </div>
+
         <div>
           <h2 className="font-semibold">Known conflicts</h2>
           {conflicts.length === 0 ? (
@@ -126,6 +152,22 @@ export function SubmitReview() {
             <ul className="mt-1 list-inside list-disc text-sm">
               {conflicts.map((c) => (
                 <li key={c.propertyId}>{c.message}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div data-testid="review-conflict-choices">
+          <h2 className="font-semibold">Your conflict choices</h2>
+          {conflictChoices.length === 0 ? (
+            <p className="text-sm text-muted-foreground">None flagged</p>
+          ) : (
+            <ul className="mt-1 list-inside list-disc text-sm">
+              {conflictChoices.map((r) => (
+                <li key={r.propertyId}>
+                  {getProperty(r.propertyId)?.shortName}:{" "}
+                  {CONFLICT_ACTION_LABELS[r.action]}
+                </li>
               ))}
             </ul>
           )}

@@ -44,11 +44,24 @@ export function AppHeader() {
         </div>
 
         <nav className="hidden items-center gap-4 text-sm font-medium lg:flex">
-          <span className="inline-flex items-center gap-1 opacity-90">
+          <span
+            className="inline-flex cursor-default items-center gap-1 opacity-60"
+            title="Not available in this prototype"
+          >
             <Map className="size-3.5" /> Map Search
           </span>
-          <span className="opacity-90">Market Trends</span>
-          <span className="opacity-90">Agents</span>
+          <span
+            className="cursor-default opacity-60"
+            title="Not available in this prototype"
+          >
+            Market Trends
+          </span>
+          <span
+            className="cursor-default opacity-60"
+            title="Not available in this prototype"
+          >
+            Agents
+          </span>
           <span className="font-semibold underline underline-offset-4">
             Watched
           </span>
@@ -87,13 +100,14 @@ export function AppHeader() {
           >
             <SelectTrigger
               size="sm"
-              className="hidden h-8 w-[150px] border-white/30 bg-white/10 text-xs text-white sm:flex"
+              className="h-8 w-[132px] border-white/30 bg-white/10 text-xs text-white sm:w-[150px]"
               aria-label="Load sample scenario"
+              data-testid="sample-scenario"
             >
-              <SelectValue placeholder="Sample scenario" />
+              <SelectValue placeholder="Scenario" />
             </SelectTrigger>
             <SelectContent>
-              {DEMO_SCENARIOS.map((s) => (
+              {DEMO_SCENARIOS.filter((s) => s.id !== "happy_path").map((s) => (
                 <SelectItem key={s.id} value={s.id}>
                   {s.label}
                 </SelectItem>

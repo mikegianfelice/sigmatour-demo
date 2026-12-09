@@ -20,7 +20,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useTourStore } from "@/hooks/use-tour-store";
-import { getProperty, STATUS_LABELS } from "@/lib/fixtures";
+import {
+  CONFLICT_ACTION_LABELS,
+  getProperty,
+  STATUS_LABELS,
+} from "@/lib/fixtures";
 import {
   formatDisplayDate,
   minutesToTimeLabel,
@@ -28,23 +32,53 @@ import {
 } from "@/lib/dates";
 import type { AgentVerification, ItineraryStop } from "@/lib/types";
 import { TRAVEL_MINUTES } from "@/lib/fixtures";
+import {
+  confirmationStatusLabel,
+  propertyOverlapsBuyerWindow,
+} from "@/lib/confirmation";
 
 function buildDefaultItinerary(
   propertyIds: string[],
   preferredDate: string,
   earliest: string,
+  latest: string,
   agentState: Record<string, { verification: AgentVerification }>
 ): ItineraryStop[] {
+  const buyerStart = timeStringToMinutes(earliest);
+  const buyerEnd = timeStringToMinutes(latest);
   const excluded = new Set(
     Object.entries(agentState)
       .filter(([, v]) =>
-        ["unavailable", "agent_unavailable"].includes(v.verification)
+        [
+          "unavailable",
+          "agent_unavailable",
+          "outside_buyer_window",
+        ].includes(v.verification)
       )
       .map(([id]) => id)
   );
 
-  const include = propertyIds.filter((id) => !excluded.has(id));
-  // Prefer known morning/afternoon fixtures first for demo clarity
+  const include = propertyIds.filter((id) => {
+    if (excluded.has(id)) return false;
+    const p = getProperty(id);
+    if (!p) return false;
+    // Do not auto-schedule homes whose known window misses the buyer window
+    if (p.showingWindow && !propertyOverlapsBuyerWindow(p, {
+      preferredDate,
+      earliestTime: earliest,
+      latestTime: latest,
+      alternativeDate: "",
+      flexible: false,
+      priorityPropertyId: null,
+      instructions: "",
+      contactMethod: "email",
+      naturalLanguageInput: "",
+    })) {
+      return false;
+    }
+    return true;
+  });
+
   const order = [...include].sort((a, b) => {
     const rank = (id: string) => {
       const p = getProperty(id);
@@ -54,16 +88,16 @@ function buildDefaultItinerary(
     return rank(a) - rank(b);
   });
 
-  let cursor = timeStringToMinutes(earliest);
+  let cursor = buyerStart;
   if (Number.isNaN(cursor)) cursor = 10 * 60;
   const stops: ItineraryStop[] = [];
+  let lastIncludedId: string | null = null;
 
   for (let i = 0; i < order.length; i++) {
     const id = order[i];
     const p = getProperty(id);
     if (!p) continue;
 
-    // Skip known evening-only if still conflicting — agent may propose later
     let start = cursor;
     if (p.showingWindow) {
       start = Math.max(start, p.showingWindow.startMinutes);
@@ -73,13 +107,22 @@ function buildDefaultItinerary(
       ) {
         start = p.showingWindow.startMinutes;
       }
-    } else if (agentState[id]?.verification === "seller_approval_needed") {
-      // keep tentative slot only after verification in real life; still propose provisional
     }
 
     const end = start + p.estimatedViewingMinutes;
+
+    // Skip stops that would fall outside the buyer's requested window
+    if (
+      !Number.isNaN(buyerEnd) &&
+      (start < buyerStart || end > buyerEnd || start >= buyerEnd)
+    ) {
+      continue;
+    }
+
     const travel =
-      i === 0 ? null : (TRAVEL_MINUTES[order[i - 1]]?.[id] ?? 15);
+      lastIncludedId == null
+        ? null
+        : (TRAVEL_MINUTES[lastIncludedId]?.[id] ?? 15);
 
     stops.push({
       propertyId: id,
@@ -94,7 +137,11 @@ function buildDefaultItinerary(
             : "Subject to seller approval",
     });
 
-    cursor = end + (TRAVEL_MINUTES[id]?.[order[i + 1]] ?? 10);
+    lastIncludedId = id;
+    const nextId = order.slice(i + 1).find((candidate) =>
+      include.includes(candidate)
+    );
+    cursor = end + (nextId ? (TRAVEL_MINUTES[id]?.[nextId] ?? 10) : 10);
   }
 
   return stops;
@@ -123,13 +170,7 @@ export function AgentWorkspace() {
       .filter(Boolean)
       .filter((p) => {
         if (!p!.showingWindow) return false;
-        const start = timeStringToMinutes(req.preferences.earliestTime);
-        const end = timeStringToMinutes(req.preferences.latestTime);
-        const showEnd = p!.showingWindow.endMinutes ?? 24 * 60;
-        return (
-          Math.max(start, p!.showingWindow.startMinutes) >=
-          Math.min(end, showEnd)
-        );
+        return !propertyOverlapsBuyerWindow(p!, req.preferences);
       });
   }, [req]);
 
@@ -161,6 +202,9 @@ export function AgentWorkspace() {
     );
   }
 
+  const statusKey = confirmationStatusLabel(req);
+  const alreadyConfirmed = req.status === "confirmed";
+
   const sendItinerary = () => {
     const pendingApprovals = Object.entries(req.agentPropertyState).filter(
       ([id, v]) =>
@@ -170,7 +214,6 @@ export function AgentWorkspace() {
           v.verification === "seller_approval_needed")
     );
 
-    // Allow proposing while pending, but confirm remains blocked
     const stops = buildDefaultItinerary(
       req.selectedPropertyIds.filter(
         (id) =>
@@ -179,6 +222,7 @@ export function AgentWorkspace() {
       ),
       req.preferences.preferredDate,
       req.preferences.earliestTime,
+      req.preferences.latestTime,
       req.agentPropertyState
     );
 
@@ -187,12 +231,24 @@ export function AgentWorkspace() {
       return;
     }
 
+    const omittedConflicts = conflicts
+      .filter(
+        (p) =>
+          p &&
+          !stops.some((s) => s.propertyId === p.id) &&
+          !req.separatelyScheduledIds.includes(p.id)
+      )
+      .map((p) => p!.shortName);
+
     agentSetNotes(localNotes);
     agentProposeItinerary(stops);
+    const omissionNote = omittedConflicts.length
+      ? ` Left outside-window conflict(s) as alternatives needing a decision: ${omittedConflicts.join(", ")}.`
+      : "";
     setActionMessage(
       pendingApprovals.length
-        ? `Itinerary sent as proposal. Confirmation remains blocked until ${pendingApprovals.length} approval(s) are resolved.`
-        : "Itinerary sent to buyer for review."
+        ? `Itinerary sent as proposal. Confirmation remains blocked until ${pendingApprovals.length} approval(s) are resolved.${omissionNote}`
+        : `Itinerary sent to buyer for review.${omissionNote}`
     );
   };
 
@@ -200,21 +256,35 @@ export function AgentWorkspace() {
     for (const id of req.selectedPropertyIds) {
       const p = getProperty(id);
       if (!p) continue;
-      if (p.showingWindow) {
-        agentSetPropertyState(id, {
-          verification: "verified_available",
-          notes: `Verified against mock window ${p.showingWindow.label}`,
-        });
-      } else {
+      if (!p.showingWindow) {
         agentSetPropertyState(id, {
           verification: "seller_approval_needed",
           notes: "Seller approval still required (simulated).",
         });
+        continue;
+      }
+      if (propertyOverlapsBuyerWindow(p, req.preferences)) {
+        agentSetPropertyState(id, {
+          verification: "verified_available",
+          notes: `Verified against mock window ${p.showingWindow.label} within buyer availability`,
+        });
+      } else {
+        agentSetPropertyState(id, {
+          verification: "outside_buyer_window",
+          notes: `Not verified for buyer window — mock showing ${p.showingWindow.label} is outside ${req.preferences.earliestTime}–${req.preferences.latestTime}. Keep as conflict or propose an alternative the buyer must accept.`,
+        });
       }
     }
     agentUpdateStatus("under_review");
-    setActionMessage("Updated property verification states from mock fixtures.");
+    setActionMessage(
+      "Updated property verification states from mock fixtures. Outside-window homes were not marked verified available."
+    );
   };
+
+  const provisionalOrder =
+    req.provisionalOrder?.length > 0
+      ? req.provisionalOrder
+      : req.selectedPropertyIds;
 
   return (
     <section className="mx-auto max-w-5xl px-4 py-6" data-testid="agent-workspace">
@@ -236,7 +306,7 @@ export function AgentWorkspace() {
           </p>
         </div>
         <Badge className="bg-hs-teal text-white" data-testid="agent-status-badge">
-          {STATUS_LABELS[req.status]}
+          {STATUS_LABELS[statusKey] ?? STATUS_LABELS[req.status]}
         </Badge>
       </div>
 
@@ -282,6 +352,15 @@ export function AgentWorkspace() {
             )}
             {req.preferences.flexible ? " · Flexible" : ""}
           </p>
+          {req.preferences.alternativeDate ? (
+            <p className="mt-1 text-sm" data-testid="agent-alternative-date">
+              Alternative: {formatDisplayDate(req.preferences.alternativeDate)}
+            </p>
+          ) : (
+            <p className="mt-1 text-sm text-muted-foreground">
+              No alternative date provided
+            </p>
+          )}
           {req.preferences.priorityPropertyId ? (
             <p className="mt-1 text-sm">
               Priority:{" "}
@@ -290,10 +369,35 @@ export function AgentWorkspace() {
           ) : (
             <p className="mt-1 text-sm text-muted-foreground">No priority set</p>
           )}
+          <p className="mt-3 text-sm" data-testid="agent-provisional-order">
+            <span className="font-medium">Buyer provisional order: </span>
+            {provisionalOrder
+              .map((id) => getProperty(id)?.shortName ?? id)
+              .join(" → ")}
+          </p>
+          {req.conflictResolutions.length > 0 ? (
+            <div className="mt-3 text-sm" data-testid="agent-conflict-choices">
+              <p className="font-medium">Buyer conflict choices</p>
+              <ul className="mt-1 list-inside list-disc">
+                {req.conflictResolutions.map((r) => (
+                  <li key={r.propertyId}>
+                    {getProperty(r.propertyId)?.shortName}:{" "}
+                    {CONFLICT_ACTION_LABELS[r.action]}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           <p className="mt-3 text-sm whitespace-pre-wrap">
             <span className="font-medium">Instructions: </span>
             {req.preferences.instructions || "—"}
           </p>
+          {req.buyerChangeRequestNote ? (
+            <Alert className="mt-3 border-amber-300 bg-amber-50" data-testid="agent-buyer-change-note">
+              <AlertTitle>Buyer requested changes</AlertTitle>
+              <AlertDescription>{req.buyerChangeRequestNote}</AlertDescription>
+            </Alert>
+          ) : null}
         </div>
       </div>
 
@@ -334,6 +438,7 @@ export function AgentWorkspace() {
                         verification: v as AgentVerification,
                       });
                     }}
+                    disabled={alreadyConfirmed}
                   >
                     <SelectTrigger
                       className="w-[210px]"
@@ -345,6 +450,9 @@ export function AgentWorkspace() {
                       <SelectItem value="pending">Pending</SelectItem>
                       <SelectItem value="verified_available">
                         Verified available
+                      </SelectItem>
+                      <SelectItem value="outside_buyer_window">
+                        Outside buyer window
                       </SelectItem>
                       <SelectItem value="seller_approval_needed">
                         Seller approval needed
@@ -359,6 +467,7 @@ export function AgentWorkspace() {
                     type="button"
                     size="sm"
                     variant="outline"
+                    disabled={alreadyConfirmed}
                     onClick={() => agentMarkUnavailable(id)}
                   >
                     Mark unavailable
@@ -406,9 +515,12 @@ export function AgentWorkspace() {
       <div className="mt-4 rounded-xl border border-border bg-white p-4 property-card-shadow">
         <h2 className="font-semibold">Suggested next actions</h2>
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
-          <li>Verify known windows for Salisbury and Piccadilly.</li>
-          <li>Flag Princess as a conflict or propose an evening alternative.</li>
-          <li>Request seller approval for Strand before confirmation.</li>
+          <li>Verify known windows that overlap the buyer availability.</li>
+          <li>
+            Keep outside-window homes as conflicts or propose alternatives the
+            buyer must explicitly accept.
+          </li>
+          <li>Request seller approval for unverified showings before confirmation.</li>
           <li>Send a provisional itinerary back to the buyer.</li>
         </ol>
 
@@ -431,6 +543,7 @@ export function AgentWorkspace() {
             type="button"
             variant="outline"
             onClick={verifyAllKnown}
+            disabled={alreadyConfirmed}
             data-testid="verify-fixtures"
           >
             <CheckCircle2 className="size-4" />
@@ -439,26 +552,39 @@ export function AgentWorkspace() {
           <Button
             type="button"
             onClick={sendItinerary}
+            disabled={alreadyConfirmed}
             data-testid="send-itinerary"
             className="bg-hs-teal hover:bg-hs-teal-dark"
           >
             <Send className="size-4" />
             Send itinerary to buyer
           </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={!canConfirm}
-            onClick={() => agentUpdateStatus("confirmed")}
-            title={
-              canConfirm
-                ? "Mark confirmed"
-                : "Blocked until required approvals are resolved"
-            }
-            data-testid="agent-confirm"
-          >
-            Mark confirmed
-          </Button>
+          {!alreadyConfirmed ? (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!canConfirm}
+              onClick={() => agentUpdateStatus("confirmed")}
+              title={
+                canConfirm
+                  ? "Mark confirmed"
+                  : "Blocked until required approvals are resolved"
+              }
+              data-testid="agent-confirm"
+            >
+              Mark confirmed
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled
+              data-testid="agent-confirm"
+              title="Already confirmed"
+            >
+              Already confirmed
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"
@@ -468,11 +594,12 @@ export function AgentWorkspace() {
           </Button>
         </div>
 
-        {!canConfirm ? (
+        {!canConfirm && !alreadyConfirmed ? (
           <p className="mt-2 text-xs text-amber-800">
             Final confirmation stays disabled while required showing approvals
-            are unresolved. Partial itineraries require the buyer to accept
-            exclusions.
+            are unresolved, or while proposed times sit outside the buyer window
+            without an explicit exception. Partial itineraries require the buyer
+            to accept exclusions.
           </p>
         ) : null}
 
