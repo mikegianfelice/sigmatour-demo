@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowLeft, Sparkles } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,36 +16,14 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useTourStore } from "@/hooks/use-tour-store";
 import { getProperty } from "@/lib/fixtures";
-import { parseNaturalLanguage } from "@/lib/nl-parser";
 import { validatePreferences } from "@/lib/validation";
 import type { ContactMethod } from "@/lib/types";
 
 export function TourPreferences() {
   const { state, setBuyerStep, setPreferences } = useTourStore();
-  const [parseMessage, setParseMessage] = useState<string | null>(null);
-  const [parseOk, setParseOk] = useState(false);
   const issues = validatePreferences(state.preferences);
   const errors = issues.filter((i) => i.severity === "error");
   const warnings = issues.filter((i) => i.severity === "warning");
-
-  const applyParse = () => {
-    const result = parseNaturalLanguage(state.preferences.naturalLanguageInput);
-    setParseOk(result.understood);
-    setParseMessage(result.message);
-    if (!result.understood) return;
-    setPreferences({
-      ...(result.preferredDate ? { preferredDate: result.preferredDate } : {}),
-      ...(result.earliestTime ? { earliestTime: result.earliestTime } : {}),
-      ...(result.latestTime ? { latestTime: result.latestTime } : {}),
-      ...(result.flexible != null ? { flexible: result.flexible } : {}),
-      ...(result.priorityPropertyId !== undefined
-        ? { priorityPropertyId: result.priorityPropertyId }
-        : {}),
-      ...(result.instructions
-        ? { instructions: result.instructions }
-        : {}),
-    });
-  };
 
   return (
     <section className="mx-auto max-w-3xl px-4 py-6" data-testid="tour-preferences">
@@ -69,51 +46,6 @@ export function TourPreferences() {
       </p>
 
       <div className="mt-5 space-y-4 rounded-xl border border-border bg-white p-4 property-card-shadow sm:p-5">
-        <div className="space-y-2">
-          <Label htmlFor="nl-input" className="flex items-center gap-1.5">
-            <Sparkles className="size-4 text-hs-teal" />
-            Optional natural-language input
-          </Label>
-          <Textarea
-            id="nl-input"
-            data-testid="nl-input"
-            placeholder='e.g. "I can see these homes Saturday between 10 and 4, but Salisbury is my favourite."'
-            value={state.preferences.naturalLanguageInput}
-            onChange={(e) =>
-              setPreferences({ naturalLanguageInput: e.target.value })
-            }
-            rows={3}
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={applyParse}
-              data-testid="parse-nl"
-            >
-              Parse expression
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              Optional shortcut that fills the form from a short phrase.
-            </p>
-          </div>
-          {parseMessage ? (
-            <Alert
-              className={
-                parseOk
-                  ? "border-hs-teal/40 bg-hs-teal-soft"
-                  : "border-amber-300 bg-amber-50"
-              }
-            >
-              <AlertTitle>
-                {parseOk ? "Extracted for review" : "Could not parse"}
-              </AlertTitle>
-              <AlertDescription>{parseMessage}</AlertDescription>
-            </Alert>
-          ) : null}
-        </div>
-
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="preferred-date">Preferred date</Label>

@@ -63,7 +63,6 @@ function buildDefaultItinerary(
     priorityPropertyId: null,
     instructions: "",
     contactMethod: "email" as const,
-    naturalLanguageInput: "",
   };
 
   const include = propertyIds.filter((id) => {

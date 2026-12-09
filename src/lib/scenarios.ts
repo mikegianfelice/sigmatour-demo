@@ -35,8 +35,6 @@ function applyConflictSaturday(): AppState {
       earliestTime: "10:00",
       latestTime: "16:00",
       priorityPropertyId: "salisbury",
-      naturalLanguageInput:
-        "I can see these homes Saturday between 10 and 4, but Salisbury is my favourite.",
       instructions:
         "I can see these homes Saturday between 10 and 4, but Salisbury is my favourite.",
     },
@@ -72,8 +70,6 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
           earliestTime: "10:00",
           latestTime: "16:00",
           priorityPropertyId: "salisbury",
-          naturalLanguageInput:
-            "I can see all four homes Saturday between 10 and 4 — Salisbury first if possible.",
           instructions:
             "I can see all four homes Saturday between 10 and 4 — Salisbury first if possible.",
         },

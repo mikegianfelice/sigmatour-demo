@@ -5,7 +5,6 @@ import {
   getDefaultPreferences,
   setShowingOverrides,
 } from "./fixtures";
-import { parseNaturalLanguage } from "./nl-parser";
 
 const saturdayPrefs = {
   ...getDefaultPreferences(new Date("2026-12-08T12:00:00")),
@@ -112,26 +111,5 @@ describe("evaluateFeasibility — Saturday 10–4 default", () => {
     expect(byId.piccadilly).toBe("compatible");
     expect(byId.princess).toBe("compatible");
     expect(byId.strand).toBe("compatible");
-  });
-});
-
-describe("parseNaturalLanguage", () => {
-  it("parses Saturday between 10 and 4 with Salisbury favourite", () => {
-    const result = parseNaturalLanguage(
-      "I can see these homes Saturday between 10 and 4, but Salisbury is my favourite.",
-      { from: new Date("2026-12-08T12:00:00") }
-    );
-    expect(result.understood).toBe(true);
-    expect(result.earliestTime).toBe("10:00");
-    expect(result.latestTime).toBe("16:00");
-    expect(result.priorityPropertyId).toBe("salisbury");
-    expect(result.preferredDate).toBe("2026-12-12");
-  });
-
-  it("asks for manual fields when expression is unsupported", () => {
-    const result = parseNaturalLanguage("asdf qwerty banana", {
-      from: new Date("2026-12-08"),
-    });
-    expect(result.understood).toBe(false);
   });
 });
