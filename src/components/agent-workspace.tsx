@@ -22,6 +22,7 @@ import {
 import { useTourStore } from "@/hooks/use-tour-store";
 import {
   CONFLICT_ACTION_LABELS,
+  getHouseSigmaAgent,
   getProperty,
   STATUS_LABELS,
   TRAVEL_MINUTES,
@@ -63,6 +64,9 @@ function buildDefaultItinerary(
     priorityPropertyId: null,
     instructions: "",
     contactMethod: "email" as const,
+    workingWithAgent: false,
+    agentIsHouseSigma: null,
+    houseSigmaAgentId: null,
   };
 
   const include = propertyIds.filter((id) => {
@@ -238,6 +242,7 @@ export function AgentWorkspace() {
   const statusKey = confirmationStatusLabel(req);
   const alreadyConfirmed = req.status === "confirmed";
   const guidance = nextAgentStep(req);
+  const requestedAgent = getHouseSigmaAgent(req.preferences.houseSigmaAgentId);
 
   const applyVerifications = (target: TourRequest) => {
     const map = buildMockVerificationMap(target);
@@ -357,6 +362,14 @@ export function AgentWorkspace() {
               <dt className="text-muted-foreground">Preferred contact</dt>
               <dd className="capitalize">{req.preferences.contactMethod}</dd>
             </div>
+            {requestedAgent ? (
+              <div data-testid="agent-requested-agent">
+                <dt className="text-muted-foreground">Requested agent</dt>
+                <dd className="font-medium">
+                  Requested agent: {requestedAgent.name}
+                </dd>
+              </div>
+            ) : null}
           </dl>
         </div>
 

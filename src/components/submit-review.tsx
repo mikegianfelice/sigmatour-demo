@@ -1,17 +1,27 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowLeft, Send } from "lucide-react";
+import { ArrowLeft, Copy, Download, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useTourStore } from "@/hooks/use-tour-store";
-import { CONFLICT_ACTION_LABELS, getProperty } from "@/lib/fixtures";
+import {
+  CONFLICT_ACTION_LABELS,
+  getHouseSigmaAgent,
+  getProperty,
+} from "@/lib/fixtures";
 import { formatDisplayDate, minutesToTimeLabel, timeStringToMinutes } from "@/lib/dates";
 import { evaluateFeasibility } from "@/lib/validation";
+import {
+  buildTourPlanText,
+  isHouseSigmaAgentPath,
+  isOutsideHouseSigmaAgentPath,
+} from "@/lib/tour-plan";
 
 export function SubmitReview() {
   const { state, setBuyerStep, submitRequest } = useTourStore();
   const [message, setMessage] = useState<string | null>(null);
+  const [copyStatus, setCopyStatus] = useState<string | null>(null);
 
   const result = useMemo(
     () =>
@@ -21,6 +31,28 @@ export function SubmitReview() {
         state.conflictResolutions
       ),
     [state.selectedPropertyIds, state.preferences, state.conflictResolutions]
+  );
+
+  const outsideAgent = isOutsideHouseSigmaAgentPath(state.preferences);
+  const houseSigmaPath = isHouseSigmaAgentPath(state.preferences);
+  const requestedAgent = getHouseSigmaAgent(
+    state.preferences.houseSigmaAgentId
+  );
+
+  const tourPlanText = useMemo(
+    () =>
+      buildTourPlanText({
+        selectedPropertyIds: state.selectedPropertyIds,
+        preferences: state.preferences,
+        conflictResolutions: state.conflictResolutions,
+        feasibility: result,
+      }),
+    [
+      state.selectedPropertyIds,
+      state.preferences,
+      state.conflictResolutions,
+      result,
+    ]
   );
 
   const removed = new Set(
@@ -71,6 +103,42 @@ export function SubmitReview() {
     setMessage(null);
   };
 
+  const onCopy = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(tourPlanText);
+        setCopyStatus("Copied");
+        return;
+      }
+      throw new Error("clipboard unavailable");
+    } catch {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = tourPlanText;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        setCopyStatus(ok ? "Copied" : "Copy failed — select the text below instead.");
+      } catch {
+        setCopyStatus("Copy failed — select the text below instead.");
+      }
+    }
+  };
+
+  const onDownload = () => {
+    const blob = new Blob([tourPlanText], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "sigmatour-plan.txt";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <section className="mx-auto max-w-3xl px-4 py-6" data-testid="submit-review">
       <Button
@@ -85,13 +153,24 @@ export function SubmitReview() {
       </Button>
 
       <h1 className="text-2xl font-bold">Review &amp; submit</h1>
-      <Alert className="mt-3 border-hs-teal/30 bg-hs-teal-soft">
-        <AlertTitle>This is a viewing request — not a confirmed appointment</AlertTitle>
-        <AlertDescription>
-          Submitting creates one structured tour request in this browser. Next
-          you&apos;ll open Agent view to propose times, then return here to accept.
-        </AlertDescription>
-      </Alert>
+      {outsideAgent ? (
+        <Alert className="mt-3 border-amber-300 bg-amber-50" data-testid="outside-agent-note">
+          <AlertTitle>Share this plan with your agent</AlertTitle>
+          <AlertDescription>
+            Because you&apos;re working with an agent outside HouseSigma, we
+            won&apos;t send this as a HouseSigma request. Here&apos;s your tour
+            plan to share with your agent.
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <Alert className="mt-3 border-hs-teal/30 bg-hs-teal-soft">
+          <AlertTitle>This is a viewing request — not a confirmed appointment</AlertTitle>
+          <AlertDescription>
+            Submitting creates one structured tour request in this browser. Next
+            you&apos;ll open Agent view to propose times, then return here to accept.
+          </AlertDescription>
+        </Alert>
+      )}
 
       <div className="mt-4 space-y-4 rounded-xl border border-border bg-white p-4 property-card-shadow sm:p-5">
         <div>
@@ -133,6 +212,15 @@ export function SubmitReview() {
             {priority ? priority.address : "No priority specified"}
           </p>
         </div>
+
+        {houseSigmaPath && requestedAgent ? (
+          <div data-testid="review-requested-agent">
+            <h2 className="font-semibold">Requested agent</h2>
+            <p className="text-sm">
+              {requestedAgent.name} · {requestedAgent.serviceArea}
+            </p>
+          </div>
+        ) : null}
 
         <div data-testid="review-provisional-order">
           <h2 className="font-semibold">Provisional visit order</h2>
@@ -212,6 +300,43 @@ export function SubmitReview() {
         </div>
       </div>
 
+      {outsideAgent ? (
+        <div
+          className="mt-4 space-y-3 rounded-xl border border-border bg-white p-4 property-card-shadow sm:p-5"
+          data-testid="tour-plan-summary"
+        >
+          <h2 className="font-semibold">Tour plan for your agent</h2>
+          <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-muted/50 p-3 text-xs leading-relaxed">
+            {tourPlanText}
+          </pre>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onCopy}
+              data-testid="copy-tour-plan"
+            >
+              <Copy className="size-4" />
+              Copy
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onDownload}
+              data-testid="download-tour-plan"
+            >
+              <Download className="size-4" />
+              Download
+            </Button>
+          </div>
+          {copyStatus ? (
+            <p className="text-sm text-muted-foreground" data-testid="copy-status">
+              {copyStatus}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       {message ? (
         <Alert className="mt-4 border-amber-300 bg-amber-50">
           <AlertTitle>Submission note</AlertTitle>
@@ -220,15 +345,17 @@ export function SubmitReview() {
       ) : null}
 
       <div className="mt-5 flex flex-wrap gap-2">
-        <Button
-          type="button"
-          onClick={onSubmit}
-          data-testid="submit-request"
-          className="bg-hs-teal hover:bg-hs-teal-dark"
-        >
-          <Send className="size-4" />
-          Submit tour request
-        </Button>
+        {outsideAgent ? null : (
+          <Button
+            type="button"
+            onClick={onSubmit}
+            data-testid="submit-request"
+            className="bg-hs-teal hover:bg-hs-teal-dark"
+          >
+            <Send className="size-4" />
+            Submit tour request
+          </Button>
+        )}
         <Button
           type="button"
           variant="outline"

@@ -187,6 +187,29 @@ export function validatePreferences(
     });
   }
 
+  if (
+    preferences.workingWithAgent &&
+    preferences.agentIsHouseSigma === true &&
+    !preferences.houseSigmaAgentId
+  ) {
+    issues.push({
+      code: "housesigma_agent_required",
+      severity: "error",
+      message: "Select your HouseSigma agent to continue.",
+    });
+  }
+
+  if (
+    preferences.workingWithAgent &&
+    preferences.agentIsHouseSigma === null
+  ) {
+    issues.push({
+      code: "agent_housesigma_required",
+      severity: "error",
+      message: "Tell us whether your agent is with HouseSigma.",
+    });
+  }
+
   return issues;
 }
 

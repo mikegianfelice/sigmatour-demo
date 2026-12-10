@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -15,7 +16,7 @@ import {
 } from "@/components/ui/select";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useTourStore } from "@/hooks/use-tour-store";
-import { getProperty } from "@/lib/fixtures";
+import { getProperty, HOUSE_SIGMA_AGENTS } from "@/lib/fixtures";
 import { validatePreferences } from "@/lib/validation";
 import type { ContactMethod } from "@/lib/types";
 
@@ -24,6 +25,7 @@ export function TourPreferences() {
   const issues = validatePreferences(state.preferences);
   const errors = issues.filter((i) => i.severity === "error");
   const warnings = issues.filter((i) => i.severity === "warning");
+  const prefs = state.preferences;
 
   return (
     <section className="mx-auto max-w-3xl px-4 py-6" data-testid="tour-preferences">
@@ -53,7 +55,7 @@ export function TourPreferences() {
               id="preferred-date"
               type="date"
               data-testid="preferred-date"
-              value={state.preferences.preferredDate}
+              value={prefs.preferredDate}
               onChange={(e) =>
                 setPreferences({ preferredDate: e.target.value })
               }
@@ -64,7 +66,7 @@ export function TourPreferences() {
             <Input
               id="alt-date"
               type="date"
-              value={state.preferences.alternativeDate}
+              value={prefs.alternativeDate}
               onChange={(e) =>
                 setPreferences({ alternativeDate: e.target.value })
               }
@@ -76,7 +78,7 @@ export function TourPreferences() {
               id="earliest"
               type="time"
               data-testid="earliest-time"
-              value={state.preferences.earliestTime}
+              value={prefs.earliestTime}
               onChange={(e) =>
                 setPreferences({ earliestTime: e.target.value })
               }
@@ -88,15 +90,134 @@ export function TourPreferences() {
               id="latest"
               type="time"
               data-testid="latest-time"
-              value={state.preferences.latestTime}
+              value={prefs.latestTime}
               onChange={(e) => setPreferences({ latestTime: e.target.value })}
             />
           </div>
         </div>
 
+        <div
+          className="space-y-3 border-t border-border pt-4"
+          data-testid="working-with-agent"
+        >
+          <Label>Are you currently working with a real estate agent?</Label>
+          <RadioGroup
+            value={prefs.workingWithAgent ? "yes" : "no"}
+            onValueChange={(v) => {
+              if (v === "yes") {
+                setPreferences({
+                  workingWithAgent: true,
+                  agentIsHouseSigma: null,
+                  houseSigmaAgentId: null,
+                });
+              } else {
+                setPreferences({
+                  workingWithAgent: false,
+                  agentIsHouseSigma: null,
+                  houseSigmaAgentId: null,
+                });
+              }
+            }}
+            className="flex flex-wrap gap-4"
+            data-testid="working-with-agent-group"
+          >
+            <label className="flex items-center gap-2 text-sm">
+              <RadioGroupItem value="yes" data-testid="working-with-agent-yes" />
+              Yes
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <RadioGroupItem value="no" data-testid="working-with-agent-no" />
+              No
+            </label>
+          </RadioGroup>
+
+          {prefs.workingWithAgent ? (
+            <div className="space-y-3 rounded-lg bg-muted/40 p-3">
+              <Label>Is your agent with HouseSigma?</Label>
+              <RadioGroup
+                value={
+                  prefs.agentIsHouseSigma === null
+                    ? ""
+                    : prefs.agentIsHouseSigma
+                      ? "yes"
+                      : "no"
+                }
+                onValueChange={(v) => {
+                  if (v === "yes") {
+                    setPreferences({
+                      agentIsHouseSigma: true,
+                      houseSigmaAgentId: null,
+                    });
+                  } else {
+                    setPreferences({
+                      agentIsHouseSigma: false,
+                      houseSigmaAgentId: null,
+                    });
+                  }
+                }}
+                className="flex flex-wrap gap-4"
+                data-testid="agent-housesigma-group"
+              >
+                <label className="flex items-center gap-2 text-sm">
+                  <RadioGroupItem
+                    value="yes"
+                    data-testid="agent-housesigma-yes"
+                  />
+                  Yes
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <RadioGroupItem
+                    value="no"
+                    data-testid="agent-housesigma-no"
+                  />
+                  No
+                </label>
+              </RadioGroup>
+
+              {prefs.agentIsHouseSigma === true ? (
+                <div className="space-y-2">
+                  <Label>Select your HouseSigma agent</Label>
+                  <Select
+                    value={prefs.houseSigmaAgentId ?? "unset"}
+                    onValueChange={(v) =>
+                      setPreferences({
+                        houseSigmaAgentId: !v || v === "unset" ? null : v,
+                      })
+                    }
+                  >
+                    <SelectTrigger data-testid="housesigma-agent">
+                      <SelectValue placeholder="Choose an agent" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="unset" disabled>
+                        Choose an agent
+                      </SelectItem>
+                      {HOUSE_SIGMA_AGENTS.map((agent) => (
+                        <SelectItem key={agent.id} value={agent.id}>
+                          {agent.name} · {agent.serviceArea}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : null}
+
+              {prefs.agentIsHouseSigma === false ? (
+                <p
+                  className="text-sm text-muted-foreground"
+                  data-testid="outside-agent-hint"
+                >
+                  We won&apos;t send this as a HouseSigma lead. You can still
+                  build a tour plan to share with your agent.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
         <label className="flex items-center gap-2 text-sm">
           <Checkbox
-            checked={state.preferences.flexible}
+            checked={prefs.flexible}
             onCheckedChange={(v) => setPreferences({ flexible: Boolean(v) })}
           />
           Flexible on timing if the agent proposes alternatives
@@ -105,7 +226,7 @@ export function TourPreferences() {
         <div className="space-y-2">
           <Label>Highest-priority property (optional)</Label>
           <Select
-            value={state.preferences.priorityPropertyId ?? "none"}
+            value={prefs.priorityPropertyId ?? "none"}
             onValueChange={(v) =>
               setPreferences({
                 priorityPropertyId: !v || v === "none" ? null : v,
@@ -132,7 +253,7 @@ export function TourPreferences() {
         <div className="space-y-2">
           <Label>Preferred contact method</Label>
           <Select
-            value={state.preferences.contactMethod}
+            value={prefs.contactMethod}
             onValueChange={(v) =>
               setPreferences({ contactMethod: v as ContactMethod })
             }
@@ -153,7 +274,7 @@ export function TourPreferences() {
           <Textarea
             id="instructions"
             data-testid="instructions"
-            value={state.preferences.instructions}
+            value={prefs.instructions}
             onChange={(e) => setPreferences({ instructions: e.target.value })}
             rows={3}
           />

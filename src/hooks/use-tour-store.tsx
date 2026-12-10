@@ -181,6 +181,18 @@ export function TourStoreProvider({ children }: { children: ReactNode }) {
   const submitRequest = useCallback((): { ok: boolean; reason?: string } => {
     let result: { ok: boolean; reason?: string } = { ok: true };
     update((s) => {
+      if (
+        s.preferences.workingWithAgent &&
+        s.preferences.agentIsHouseSigma === false
+      ) {
+        result = {
+          ok: false,
+          reason:
+            "This plan is for your outside agent — HouseSigma will not send a request.",
+        };
+        return s;
+      }
+
       const feasibility = evaluateFeasibility(
         s.selectedPropertyIds,
         s.preferences,

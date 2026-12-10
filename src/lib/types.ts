@@ -71,6 +71,13 @@ export interface Customer {
   phone: string;
 }
 
+export interface HouseSigmaAgent {
+  id: string;
+  name: string;
+  /** Short service-area label for the dropdown */
+  serviceArea: string;
+}
+
 export interface TourPreferences {
   preferredDate: string;
   earliestTime: string;
@@ -80,6 +87,15 @@ export interface TourPreferences {
   priorityPropertyId: string | null;
   instructions: string;
   contactMethod: ContactMethod;
+  /** Buyer already works with a real estate agent */
+  workingWithAgent: boolean;
+  /**
+   * Whether that agent is with HouseSigma.
+   * Null when workingWithAgent is false.
+   */
+  agentIsHouseSigma: boolean | null;
+  /** Selected HouseSigma agent id when agentIsHouseSigma is true */
+  houseSigmaAgentId: string | null;
 }
 
 export interface ConflictResolution {

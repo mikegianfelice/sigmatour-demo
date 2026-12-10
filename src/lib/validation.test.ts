@@ -37,6 +37,62 @@ describe("validatePreferences", () => {
     );
     expect(issues.some((i) => i.code === "outside_typical_hours")).toBe(true);
   });
+
+  it("requires a HouseSigma agent when that path is selected", () => {
+    const issues = validatePreferences(
+      {
+        ...saturdayPrefs,
+        workingWithAgent: true,
+        agentIsHouseSigma: true,
+        houseSigmaAgentId: null,
+      },
+      new Date("2026-12-08")
+    );
+    expect(issues.some((i) => i.code === "housesigma_agent_required")).toBe(
+      true
+    );
+  });
+
+  it("allows HouseSigma path once an agent is selected", () => {
+    const issues = validatePreferences(
+      {
+        ...saturdayPrefs,
+        workingWithAgent: true,
+        agentIsHouseSigma: true,
+        houseSigmaAgentId: "hs_jordan_hale",
+      },
+      new Date("2026-12-08")
+    );
+    expect(issues.some((i) => i.severity === "error")).toBe(false);
+  });
+
+  it("requires answering whether the agent is with HouseSigma", () => {
+    const issues = validatePreferences(
+      {
+        ...saturdayPrefs,
+        workingWithAgent: true,
+        agentIsHouseSigma: null,
+        houseSigmaAgentId: null,
+      },
+      new Date("2026-12-08")
+    );
+    expect(issues.some((i) => i.code === "agent_housesigma_required")).toBe(
+      true
+    );
+  });
+
+  it("allows outside-agent path without a HouseSigma selection", () => {
+    const issues = validatePreferences(
+      {
+        ...saturdayPrefs,
+        workingWithAgent: true,
+        agentIsHouseSigma: false,
+        houseSigmaAgentId: null,
+      },
+      new Date("2026-12-08")
+    );
+    expect(issues.some((i) => i.severity === "error")).toBe(false);
+  });
 });
 
 describe("evaluateFeasibility — Saturday 10–4 default", () => {

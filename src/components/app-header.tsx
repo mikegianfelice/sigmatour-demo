@@ -98,6 +98,7 @@ export function AppHeader() {
               <button
                 type="button"
                 onClick={() => setView("agent")}
+                data-testid="view-agent"
                 className={`rounded-full px-3 py-1 font-medium transition ${
                   state.view === "agent"
                     ? "bg-white text-hs-teal-dark"
@@ -189,6 +190,7 @@ export function AppHeader() {
         <button
           type="button"
           onClick={() => setView("agent")}
+          data-testid="view-agent-mobile"
           className={`flex-1 rounded-md py-1.5 text-sm font-medium ${
             state.view === "agent" ? "bg-white text-hs-teal-dark" : "bg-white/15"
           }`}
