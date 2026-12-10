@@ -463,9 +463,10 @@ export function AgentWorkspace() {
                 <div>
                   <p className="font-medium">{p?.address}</p>
                   <p className="text-xs text-muted-foreground">
+                    {p?.mls ? `MLS# ${p.mls}` : "MLS# unknown"}
                     {p?.showingWindow
-                      ? `Showing window: ${p.showingWindow.label}`
-                      : "Showing window unknown"}
+                      ? ` · Showing window: ${p.showingWindow.label}`
+                      : " · Showing window unknown"}
                     {req.separatelyScheduledIds.includes(id)
                       ? " · Buyer asked to schedule separately"
                       : ""}

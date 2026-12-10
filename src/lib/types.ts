@@ -54,6 +54,11 @@ export interface Property {
   parking: number;
   brokerage: string;
   mls: string;
+  /**
+   * Fictional listing link for the tour-plan share-out.
+   * Not a live HouseSigma URL — prototype placeholder only.
+   */
+  listingUrl: string;
   statusLabel: "For Sale" | "Inactive";
   image: string;
   imageCredit: string;
