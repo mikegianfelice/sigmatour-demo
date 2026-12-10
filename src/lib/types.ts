@@ -116,18 +116,25 @@ export interface ItineraryStop {
   notes: string;
 }
 
-export type AgentVerification =
-  | "pending"
-  | "verified_available"
-  | "unavailable"
-  | "seller_approval_needed"
-  | "agent_unavailable"
-  /** Known showing window does not overlap the buyer's requested window */
-  | "outside_buyer_window";
+/** Agent-side per-property availability (three states). */
+export type AgentVerification = "pending" | "available" | "unavailable";
+
+export type UnavailableReason =
+  | "seller_declined"
+  | "outside_buyer_hours"
+  | "agent_unavailable";
 
 export interface PropertyAgentState {
   verification: AgentVerification;
-  proposedAlternative?: string;
+  /** Optional note while awaiting check — shown as waiting on seller. */
+  waitingOnSellerApproval?: boolean;
+  /**
+   * Visit start in minutes from midnight.
+   * Required before Available counts for the itinerary.
+   */
+  proposedStartMinutes?: number | null;
+  /** Required when verification is unavailable. */
+  unavailableReason?: UnavailableReason | null;
   notes?: string;
 }
 

@@ -118,33 +118,60 @@ test.describe("SigmaTour buyer → agent workflow", () => {
 
     await page.getByTestId("switch-to-agent").click();
     await page.getByTestId("send-itinerary").click();
+
+    // Princess: no fitting slot → Unavailable (Outside your hours)
     await expect(page.getByTestId("verify-princess")).toContainText(
-      /Outside your hours|Outside buyer window/i
+      /^Unavailable$/i
     );
+    await expect(page.getByTestId("unavailable-reason-princess")).toContainText(
+      /Outside your hours/i
+    );
+    await expect(page.getByTestId("no-slot-hint-princess")).toHaveCount(0);
     await page.getByTestId("verify-princess").click();
     await expect(
       page.getByRole("option", { name: /^Available$/i })
-    ).toHaveCount(0);
+    ).toBeDisabled();
     await page.keyboard.press("Escape");
 
-    // Manual Strand availability must survive the next recommended click
+    // Strand: awaiting seller, then mark Unavailable — Seller declined
     await expect(page.getByTestId("verify-strand")).toContainText(
-      /Needs seller approval/i
+      /Awaiting check/i
     );
+    await expect(page.getByTestId("waiting-seller-strand")).toBeChecked();
     await page.getByTestId("verify-strand").click();
-    await page.getByRole("option", { name: /^Available$/i }).click();
-    await expect(page.getByTestId("verify-strand")).toContainText(/^Available$/i);
-    await page.getByTestId("send-itinerary").click();
-    await expect(page.getByTestId("verify-strand")).toContainText(/^Available$/i);
-    await expect(page.getByTestId("agent-property-strand")).not.toContainText(
-      /Seller approval is still needed/i
+    await page.getByRole("option", { name: /^Unavailable$/i }).click();
+    await page.getByTestId("unavailable-reason-strand").click();
+    await page.getByRole("option", { name: /Seller declined/i }).click();
+    await expect(page.getByTestId("unavailable-reason-strand")).toContainText(
+      /Seller declined/i
     );
+
+    // Re-send preserves manual Strand choice and keeps Salisbury/Piccadilly
+    await page.getByTestId("send-itinerary").click();
+    await expect(page.getByTestId("verify-strand")).toContainText(
+      /^Unavailable$/i
+    );
+    await expect(page.getByTestId("unavailable-reason-strand")).toContainText(
+      /Seller declined/i
+    );
+    await expect(page.getByTestId("verify-salisbury")).toContainText(
+      /^Available$/i
+    );
+    await expect(page.getByTestId("slot-salisbury")).toBeVisible();
 
     await page.getByTestId("agent-view-buyer").click();
     await expect(page.getByTestId("proposed-itinerary")).toBeVisible();
-    await expect(page.getByTestId("proposed-itinerary")).toContainText(/Strand/i);
+    await expect(page.getByTestId("proposed-itinerary")).toContainText(
+      /Salisbury/i
+    );
     await expect(page.getByTestId("proposed-itinerary")).not.toContainText(
-      /5:00 PM|Princess/i
+      /5:00 PM|Princess|Strand/i
+    );
+    await expect(page.getByTestId("buyer-verify-princess")).toContainText(
+      /Outside your hours/i
+    );
+    await expect(page.getByTestId("buyer-verify-strand")).toContainText(
+      /Seller declined/i
     );
     await expect(page.getByTestId("accept-itinerary")).toBeEnabled();
     await page.getByTestId("accept-itinerary").click();

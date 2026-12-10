@@ -20,12 +20,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useTourStore } from "@/hooks/use-tour-store";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   CONFLICT_ACTION_LABELS,
   getHouseSigmaAgent,
   getProperty,
   STATUS_LABELS,
-  TRAVEL_MINUTES,
+  UNAVAILABLE_REASON_LABELS,
   VERIFICATION_LABELS,
 } from "@/lib/fixtures";
 import {
@@ -34,128 +35,21 @@ import {
   minutesToTimeLabel,
   timeStringToMinutes,
 } from "@/lib/dates";
-import type { AgentVerification, ItineraryStop, TourRequest } from "@/lib/types";
+import type {
+  AgentVerification,
+  TourRequest,
+  UnavailableReason,
+} from "@/lib/types";
 import {
-  canMarkVerifiedAvailable,
   confirmationStatusLabel,
   propertyOverlapsBuyerWindow,
+  verificationDisplayLabel,
 } from "@/lib/confirmation";
+import { getValidStartSlots } from "@/lib/availability-slots";
 import {
+  buildItineraryFromAvailability,
   buildMockVerificationMap,
-  verificationAllowsItineraryInclusion,
 } from "@/lib/demo-path";
-
-function buildDefaultItinerary(
-  propertyIds: string[],
-  preferredDate: string,
-  earliest: string,
-  latest: string,
-  agentState: Record<string, { verification: AgentVerification }>,
-  acceptedOutsideIds: string[] = []
-): ItineraryStop[] {
-  const buyerStart = timeStringToMinutes(earliest);
-  const buyerEnd = timeStringToMinutes(latest);
-  const preferences = {
-    preferredDate,
-    earliestTime: earliest,
-    latestTime: latest,
-    alternativeDate: "",
-    flexible: false,
-    priorityPropertyId: null,
-    instructions: "",
-    contactMethod: "email" as const,
-    workingWithAgent: false,
-    agentIsHouseSigma: null,
-    houseSigmaAgentId: null,
-  };
-
-  const include = propertyIds.filter((id) => {
-    const v = agentState[id]?.verification;
-    if (
-      !verificationAllowsItineraryInclusion(
-        id,
-        v,
-        preferences,
-        acceptedOutsideIds
-      )
-    ) {
-      return false;
-    }
-    const p = getProperty(id);
-    if (!p) return false;
-    if (
-      p.showingWindow &&
-      !propertyOverlapsBuyerWindow(p, preferences) &&
-      !acceptedOutsideIds.includes(id)
-    ) {
-      return false;
-    }
-    return true;
-  });
-
-  const order = [...include].sort((a, b) => {
-    const rank = (id: string) => {
-      const p = getProperty(id);
-      if (!p?.showingWindow) return 9000;
-      return p.showingWindow.startMinutes;
-    };
-    return rank(a) - rank(b);
-  });
-
-  let cursor = buyerStart;
-  if (Number.isNaN(cursor)) cursor = 10 * 60;
-  const stops: ItineraryStop[] = [];
-  let lastIncludedId: string | null = null;
-
-  for (let i = 0; i < order.length; i++) {
-    const id = order[i];
-    const p = getProperty(id);
-    if (!p) continue;
-
-    let start = cursor;
-    if (p.showingWindow) {
-      start = Math.max(start, p.showingWindow.startMinutes);
-      if (
-        p.showingWindow.endMinutes != null &&
-        start + p.estimatedViewingMinutes > p.showingWindow.endMinutes
-      ) {
-        start = p.showingWindow.startMinutes;
-      }
-    }
-
-    const end = start + p.estimatedViewingMinutes;
-
-    if (
-      !Number.isNaN(buyerEnd) &&
-      (start < buyerStart || end > buyerEnd || start >= buyerEnd)
-    ) {
-      continue;
-    }
-
-    const travel =
-      lastIncludedId == null
-        ? null
-        : (TRAVEL_MINUTES[lastIncludedId]?.[id] ?? 15);
-
-    stops.push({
-      propertyId: id,
-      proposedStart: `${preferredDate} ${minutesToTimeLabel(start)}`,
-      proposedEnd: `${preferredDate} ${minutesToTimeLabel(end)}`,
-      travelFromPreviousMinutes: travel,
-      notes: p.showingWindow
-        ? `Fits ${p.showingWindow.label}`
-        : "Availability confirmed for this proposal",
-    });
-
-    lastIncludedId = id;
-    const nextId = order.slice(i + 1).find((candidate) =>
-      include.includes(candidate)
-    );
-    cursor = end + (nextId ? (TRAVEL_MINUTES[id]?.[nextId] ?? 10) : 10);
-  }
-
-  return stops;
-}
 
 function nextAgentStep(req: TourRequest): { title: string; body: string } {
   if (req.status === "confirmed") {
@@ -184,7 +78,6 @@ export function AgentWorkspace() {
     agentSetPropertyState,
     agentSetNotes,
     agentProposeItinerary,
-    agentMarkUnavailable,
     canConfirm,
   } = useTourStore();
 
@@ -203,16 +96,12 @@ export function AgentWorkspace() {
       });
   }, [req]);
 
-  const unknown = useMemo(() => {
+  const waitingOnSeller = useMemo(() => {
     if (!req) return [];
     return req.selectedPropertyIds.filter((id) => {
-      const p = getProperty(id);
-      if (p?.showingWindow) return false;
-      const v = req.agentPropertyState[id]?.verification;
+      const row = req.agentPropertyState[id];
       return (
-        v !== "verified_available" &&
-        v !== "unavailable" &&
-        v !== "agent_unavailable"
+        row?.verification === "pending" && row.waitingOnSellerApproval === true
       );
     });
   }, [req]);
@@ -258,7 +147,7 @@ export function AgentWorkspace() {
     applyVerifications(req);
     agentUpdateStatus("under_review");
     setActionMessage(
-      "Availability updated. Homes outside the buyer’s hours stay flagged — not marked available."
+      "Availability updated. Homes without a fitting time stay unavailable or waiting on seller."
     );
   };
 
@@ -272,18 +161,15 @@ export function AgentWorkspace() {
         !req.separatelyScheduledIds.includes(id)
     );
 
-    const stops = buildDefaultItinerary(
+    const stops = buildItineraryFromAvailability(
       candidateIds,
       req.preferences.preferredDate,
-      req.preferences.earliestTime,
-      req.preferences.latestTime,
-      map,
-      req.buyerAcceptedOutsideWindowIds ?? []
+      map
     );
 
     if (stops.length === 0) {
       setActionMessage(
-        "No homes are ready to propose yet. Resolve conflicts or seller approvals first."
+        "No homes are ready to propose yet. Mark Available with a time, or resolve seller waits."
       );
       return;
     }
@@ -449,15 +335,16 @@ export function AgentWorkspace() {
             const stateRow = req.agentPropertyState[id] ?? {
               verification: "pending" as const,
             };
-            const allowVerified = canMarkVerifiedAvailable(
+            const slots = getValidStartSlots(
               id,
               req.preferences,
-              req.buyerAcceptedOutsideWindowIds ?? []
+              req.agentPropertyState
             );
+            const canAvailable = slots.length > 0;
             return (
               <li
                 key={id}
-                className="flex flex-col gap-2 rounded-lg border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 rounded-lg border border-border p-3"
                 data-testid={`agent-property-${id}`}
               >
                 <div>
@@ -475,25 +362,39 @@ export function AgentWorkspace() {
                     <p className="text-xs text-muted-foreground">{stateRow.notes}</p>
                   ) : null}
                 </div>
-                <div className="flex flex-wrap gap-2">
+
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                   <Select
                     value={stateRow.verification}
                     onValueChange={(v) => {
                       if (!v) return;
-                      agentSetPropertyState(id, {
-                        verification: v as AgentVerification,
-                        notes:
-                          v === "verified_available"
-                            ? p?.showingWindow
-                              ? `Available within your window (${p.showingWindow.label}).`
-                              : "Availability confirmed for this proposal."
-                            : undefined,
-                      });
+                      const verification = v as AgentVerification;
+                      if (verification === "available") {
+                        agentSetPropertyState(id, {
+                          verification: "available",
+                          proposedStartMinutes: slots[0] ?? null,
+                          notes: p?.showingWindow
+                            ? `Available within your window (${p.showingWindow.label}).`
+                            : "Availability confirmed for this proposal.",
+                        });
+                      } else if (verification === "unavailable") {
+                        agentSetPropertyState(id, {
+                          verification: "unavailable",
+                          unavailableReason:
+                            stateRow.unavailableReason ?? "seller_declined",
+                        });
+                      } else {
+                        agentSetPropertyState(id, {
+                          verification: "pending",
+                          waitingOnSellerApproval:
+                            stateRow.waitingOnSellerApproval ?? false,
+                        });
+                      }
                     }}
                     disabled={alreadyConfirmed}
                   >
                     <SelectTrigger
-                      className="w-[210px]"
+                      className="w-full sm:w-[180px]"
                       data-testid={`verify-${id}`}
                     >
                       <SelectValue>
@@ -505,35 +406,117 @@ export function AgentWorkspace() {
                       <SelectItem value="pending">
                         {VERIFICATION_LABELS.pending}
                       </SelectItem>
-                      {allowVerified ? (
-                        <SelectItem value="verified_available">
-                          {VERIFICATION_LABELS.verified_available}
-                        </SelectItem>
-                      ) : null}
-                      <SelectItem value="outside_buyer_window">
-                        {VERIFICATION_LABELS.outside_buyer_window}
-                      </SelectItem>
-                      <SelectItem value="seller_approval_needed">
-                        {VERIFICATION_LABELS.seller_approval_needed}
-                      </SelectItem>
-                      <SelectItem value="agent_unavailable">
-                        {VERIFICATION_LABELS.agent_unavailable}
+                      <SelectItem value="available" disabled={!canAvailable}>
+                        {VERIFICATION_LABELS.available}
                       </SelectItem>
                       <SelectItem value="unavailable">
                         {VERIFICATION_LABELS.unavailable}
                       </SelectItem>
                     </SelectContent>
                   </Select>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={alreadyConfirmed}
-                    onClick={() => agentMarkUnavailable(id)}
-                  >
-                    Mark unavailable
-                  </Button>
+
+                  {!canAvailable && stateRow.verification !== "unavailable" ? (
+                    <p
+                      className="text-xs text-muted-foreground"
+                      data-testid={`no-slot-hint-${id}`}
+                    >
+                      No time fits the buyer&apos;s window
+                    </p>
+                  ) : null}
                 </div>
+
+                {stateRow.verification === "pending" ? (
+                  <label className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={Boolean(stateRow.waitingOnSellerApproval)}
+                      disabled={alreadyConfirmed}
+                      onCheckedChange={(v) =>
+                        agentSetPropertyState(id, {
+                          verification: "pending",
+                          waitingOnSellerApproval: Boolean(v),
+                        })
+                      }
+                      data-testid={`waiting-seller-${id}`}
+                    />
+                    Waiting on seller approval
+                  </label>
+                ) : null}
+
+                {stateRow.verification === "available" ? (
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      Visit start
+                    </p>
+                    <Select
+                      value={
+                        stateRow.proposedStartMinutes != null
+                          ? String(stateRow.proposedStartMinutes)
+                          : undefined
+                      }
+                      onValueChange={(v) => {
+                        if (v == null) return;
+                        agentSetPropertyState(id, {
+                          verification: "available",
+                          proposedStartMinutes: Number(v),
+                        });
+                      }}
+                      disabled={alreadyConfirmed || slots.length === 0}
+                    >
+                      <SelectTrigger
+                        className="w-full sm:w-[180px]"
+                        data-testid={`slot-${id}`}
+                      >
+                        <SelectValue placeholder="Pick a time" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {slots.map((slot) => (
+                          <SelectItem key={slot} value={String(slot)}>
+                            {minutesToTimeLabel(slot)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ) : null}
+
+                {stateRow.verification === "unavailable" ? (
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      Reason
+                    </p>
+                    <Select
+                      value={stateRow.unavailableReason ?? "seller_declined"}
+                      onValueChange={(v) => {
+                        if (!v) return;
+                        agentSetPropertyState(id, {
+                          verification: "unavailable",
+                          unavailableReason: v as UnavailableReason,
+                        });
+                      }}
+                      disabled={alreadyConfirmed}
+                    >
+                      <SelectTrigger
+                        className="w-full sm:w-[220px]"
+                        data-testid={`unavailable-reason-${id}`}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(UNAVAILABLE_REASON_LABELS).map(
+                          ([value, label]) => (
+                            <SelectItem key={value} value={value}>
+                              {label}
+                            </SelectItem>
+                          )
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ) : null}
+
+                <p className="text-xs text-muted-foreground sm:hidden">
+                  Status: {verificationDisplayLabel(stateRow)}
+                </p>
               </li>
             );
           })}
@@ -558,13 +541,13 @@ export function AgentWorkspace() {
           </AlertDescription>
         </Alert>
         <Alert className="border-border">
-          <AlertTitle>Still needs seller approval</AlertTitle>
+          <AlertTitle>Waiting on seller</AlertTitle>
           <AlertDescription>
-            {unknown.length === 0 ? (
+            {waitingOnSeller.length === 0 ? (
               "None."
             ) : (
               <ul className="list-inside list-disc">
-                {unknown.map((id) => (
+                {waitingOnSeller.map((id) => (
                   <li key={id}>{getProperty(id)?.shortName}</li>
                 ))}
               </ul>

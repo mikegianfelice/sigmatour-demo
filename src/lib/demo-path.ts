@@ -1,10 +1,11 @@
-import type { PropertyAgentState, TourRequest } from "./types";
-import { getProperty } from "./fixtures";
+import type { ItineraryStop, PropertyAgentState, TourRequest } from "./types";
+import { getProperty, TRAVEL_MINUTES } from "./fixtures";
 import {
-  canMarkVerifiedAvailable,
-  propertyOverlapsBuyerWindow,
-} from "./confirmation";
-import { minutesToTimeLabel, timeStringToMinutes } from "./dates";
+  canMarkAvailable,
+  getValidStartSlots,
+  isFullyAvailable,
+} from "./availability-slots";
+import { minutesToTimeLabel } from "./dates";
 
 export const DEFAULT_DEMO_PROPERTY_IDS = [
   "salisbury",
@@ -13,24 +14,10 @@ export const DEFAULT_DEMO_PROPERTY_IDS = [
   "strand",
 ] as const;
 
-function outsideWindowNotes(
-  showingLabel: string,
-  preferences: TourRequest["preferences"]
-): string {
-  const start = timeStringToMinutes(preferences.earliestTime);
-  const end = timeStringToMinutes(preferences.latestTime);
-  const windowLabel =
-    !Number.isNaN(start) && !Number.isNaN(end)
-      ? `${minutesToTimeLabel(start)}–${minutesToTimeLabel(end)}`
-      : "your requested hours";
-  return `Showing window ${showingLabel} is outside ${windowLabel}. Not marked available for this request unless you accept an exception.`;
-}
-
 /**
- * Deterministic verification map for pending homes.
- * Explicit agent choices (anything other than pending) are preserved, except
- * verified_available is still coerced away when the known window misses the
- * buyer window and the buyer has not accepted that exception.
+ * Deterministic availability map for pending homes.
+ * Explicit agent choices (available with a time, or unavailable) are preserved
+ * when still valid; Available without a valid slot is coerced away.
  */
 export function buildMockVerificationMap(
   req: TourRequest
@@ -38,73 +25,143 @@ export function buildMockVerificationMap(
   const next: Record<string, PropertyAgentState> = {
     ...req.agentPropertyState,
   };
-  const accepted = req.buyerAcceptedOutsideWindowIds ?? [];
 
+  // First pass: keep / repair explicit choices
+  for (const id of req.selectedPropertyIds) {
+    if (req.excludedPropertyIds.includes(id)) continue;
+    const current = req.agentPropertyState[id];
+    if (!current) continue;
+
+    if (current.verification === "unavailable") {
+      next[id] = {
+        ...current,
+        unavailableReason: current.unavailableReason ?? "seller_declined",
+        proposedStartMinutes: null,
+        waitingOnSellerApproval: false,
+      };
+      continue;
+    }
+
+    if (current.verification === "available") {
+      const slots = getValidStartSlots(id, req.preferences, next);
+      if (slots.length === 0) {
+        next[id] = {
+          verification: "unavailable",
+          unavailableReason: "outside_buyer_hours",
+          proposedStartMinutes: null,
+          waitingOnSellerApproval: false,
+          notes: "No time fits both the showing window and the buyer’s hours.",
+        };
+      } else {
+        const start =
+          current.proposedStartMinutes != null &&
+          slots.includes(current.proposedStartMinutes)
+            ? current.proposedStartMinutes
+            : slots[0];
+        next[id] = {
+          verification: "available",
+          proposedStartMinutes: start,
+          unavailableReason: null,
+          waitingOnSellerApproval: false,
+          notes: current.notes,
+        };
+      }
+    }
+  }
+
+  // Second pass: fill pending homes
   for (const id of req.selectedPropertyIds) {
     if (req.excludedPropertyIds.includes(id)) continue;
     const p = getProperty(id);
     if (!p) continue;
 
-    const current = req.agentPropertyState[id];
-    const hasExplicitChoice =
-      current?.verification && current.verification !== "pending";
-
-    if (hasExplicitChoice) {
-      if (
-        current.verification === "verified_available" &&
-        !canMarkVerifiedAvailable(id, req.preferences, accepted)
-      ) {
-        next[id] = {
-          verification: "outside_buyer_window",
-          notes: p.showingWindow
-            ? outsideWindowNotes(p.showingWindow.label, req.preferences)
-            : current.notes,
-        };
-      } else {
-        // Keep the agent's manual decision and notes as-is.
-        next[id] = { ...current };
-      }
+    const current = next[id] ?? req.agentPropertyState[id];
+    if (
+      current?.verification === "available" ||
+      current?.verification === "unavailable"
+    ) {
       continue;
     }
 
     if (!p.showingWindow) {
       next[id] = {
-        verification: "seller_approval_needed",
-        notes:
-          "Seller approval is still needed before this stop can be confirmed.",
+        verification: "pending",
+        waitingOnSellerApproval: true,
+        proposedStartMinutes: null,
+        unavailableReason: null,
+        notes: "Waiting on seller approval before a time can be set.",
       };
       continue;
     }
 
-    if (
-      propertyOverlapsBuyerWindow(p, req.preferences) ||
-      accepted.includes(id)
-    ) {
+    const slots = getValidStartSlots(id, req.preferences, next);
+    if (slots.length === 0) {
       next[id] = {
-        verification: "verified_available",
-        notes: `Available within your window (${p.showingWindow.label}).`,
+        verification: "unavailable",
+        unavailableReason: "outside_buyer_hours",
+        proposedStartMinutes: null,
+        waitingOnSellerApproval: false,
+        notes: `Showing window ${p.showingWindow.label} does not fit the buyer’s hours.`,
       };
-    } else {
-      next[id] = {
-        verification: "outside_buyer_window",
-        notes: outsideWindowNotes(p.showingWindow.label, req.preferences),
-      };
+      continue;
     }
+
+    next[id] = {
+      verification: "available",
+      proposedStartMinutes: slots[0],
+      unavailableReason: null,
+      waitingOnSellerApproval: false,
+      notes: `Available within your window (${p.showingWindow.label}).`,
+    };
   }
 
   return next;
 }
 
 export function verificationAllowsItineraryInclusion(
-  propertyId: string,
-  verification: PropertyAgentState["verification"] | undefined,
-  preferences: TourRequest["preferences"],
-  acceptedOutsideIds: string[] = []
+  row: PropertyAgentState | undefined
 ): boolean {
-  if (verification !== "verified_available") return false;
-  return canMarkVerifiedAvailable(
-    propertyId,
-    preferences,
-    acceptedOutsideIds
-  );
+  return isFullyAvailable(row);
 }
+
+/** Build itinerary stops from homes marked Available with a chosen start time. */
+export function buildItineraryFromAvailability(
+  propertyIds: string[],
+  preferredDate: string,
+  agentState: Record<string, PropertyAgentState>
+): ItineraryStop[] {
+  const available = propertyIds
+    .filter((id) => isFullyAvailable(agentState[id]))
+    .sort(
+      (a, b) =>
+        (agentState[a].proposedStartMinutes ?? 0) -
+        (agentState[b].proposedStartMinutes ?? 0)
+    );
+
+  const stops: ItineraryStop[] = [];
+  let lastId: string | null = null;
+
+  for (const id of available) {
+    const p = getProperty(id);
+    if (!p) continue;
+    const start = agentState[id].proposedStartMinutes!;
+    const end = start + p.estimatedViewingMinutes;
+    const travel =
+      lastId == null ? null : (TRAVEL_MINUTES[lastId]?.[id] ?? 15);
+
+    stops.push({
+      propertyId: id,
+      proposedStart: `${preferredDate} ${minutesToTimeLabel(start)}`,
+      proposedEnd: `${preferredDate} ${minutesToTimeLabel(end)}`,
+      travelFromPreviousMinutes: travel,
+      notes: p.showingWindow
+        ? `Fits ${p.showingWindow.label}`
+        : "Availability confirmed for this proposal",
+    });
+    lastId = id;
+  }
+
+  return stops;
+}
+
+export { canMarkAvailable };
