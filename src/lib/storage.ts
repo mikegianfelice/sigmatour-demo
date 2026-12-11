@@ -5,6 +5,7 @@ import {
   getDefaultPreferences,
   setShowingOverrides,
 } from "./fixtures";
+import { refreshStaleTourDates } from "./dates";
 import { GUIDED_DEFAULT_INSTRUCTIONS } from "./selection-sync";
 
 /** Map legacy verification enums into the three-state model. */
@@ -101,36 +102,42 @@ export function loadState(): AppState {
       return createGuidedDemoState();
     }
     const parsed = JSON.parse(raw) as AppState;
+    const preferences = refreshStaleTourDates({
+      ...getDefaultPreferences(),
+      ...parsed.preferences,
+    });
+    const tourRequest = parsed.tourRequest
+      ? {
+          ...createTourRequestDraft({
+            selectedPropertyIds: parsed.tourRequest.selectedPropertyIds,
+            preferences: refreshStaleTourDates({
+              ...getDefaultPreferences(),
+              ...parsed.tourRequest.preferences,
+            }),
+          }),
+          ...parsed.tourRequest,
+          preferences: refreshStaleTourDates({
+            ...getDefaultPreferences(),
+            ...parsed.tourRequest.preferences,
+          }),
+          provisionalOrder: parsed.tourRequest.provisionalOrder ?? [],
+          buyerChangeRequestNote:
+            parsed.tourRequest.buyerChangeRequestNote ?? null,
+          buyerAcceptedOutsideWindowIds:
+            parsed.tourRequest.buyerAcceptedOutsideWindowIds ?? [],
+          agentPropertyState: Object.fromEntries(
+            Object.entries(parsed.tourRequest.agentPropertyState ?? {}).map(
+              ([id, row]) => [id, normalizePropertyAgentState(row)]
+            )
+          ),
+        }
+      : null;
     const state: AppState = {
       ...createInitialState(),
       ...parsed,
-      preferences: {
-        ...getDefaultPreferences(),
-        ...parsed.preferences,
-      },
+      preferences,
       showingOverrides: parsed.showingOverrides ?? null,
-      tourRequest: parsed.tourRequest
-        ? {
-            ...createTourRequestDraft({
-              selectedPropertyIds: parsed.tourRequest.selectedPropertyIds,
-              preferences: {
-                ...getDefaultPreferences(),
-                ...parsed.tourRequest.preferences,
-              },
-            }),
-            ...parsed.tourRequest,
-            provisionalOrder: parsed.tourRequest.provisionalOrder ?? [],
-            buyerChangeRequestNote:
-              parsed.tourRequest.buyerChangeRequestNote ?? null,
-            buyerAcceptedOutsideWindowIds:
-              parsed.tourRequest.buyerAcceptedOutsideWindowIds ?? [],
-            agentPropertyState: Object.fromEntries(
-              Object.entries(parsed.tourRequest.agentPropertyState ?? {}).map(
-                ([id, row]) => [id, normalizePropertyAgentState(row)]
-              )
-            ),
-          }
-        : null,
+      tourRequest,
     };
     setShowingOverrides(state.showingOverrides);
     return state;
