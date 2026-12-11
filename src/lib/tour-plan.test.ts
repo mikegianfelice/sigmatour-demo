@@ -20,7 +20,7 @@ const saturdayPrefs = {
 describe("buildTourPlanText", () => {
   afterEach(() => setShowingOverrides(null));
 
-  it("lists each home with MLS number and listing link", () => {
+  it("lists each home with MLS number and no placeholder URLs", () => {
     setShowingOverrides(ALL_COMPATIBLE_SHOWING_OVERRIDES);
     const ids = ["salisbury", "piccadilly", "princess", "strand"];
     const feasibility = evaluateFeasibility(ids, saturdayPrefs, [], {
@@ -34,26 +34,16 @@ describe("buildTourPlanText", () => {
     });
 
     expect(text).toContain(
-      "449 Salisbury Street, London — MLS X14239566"
+      "449 Salisbury Street, London — MLS #X14239566"
     );
     expect(text).toContain(
-      "https://demo.sigmatour.invalid/listings/X14239566"
+      "665 Piccadilly Street, London — MLS #X14230112"
     );
     expect(text).toContain(
-      "665 Piccadilly Street, London — MLS X14230112"
+      "1178 Princess Avenue, London — MLS #X14216938"
     );
-    expect(text).toContain(
-      "https://demo.sigmatour.invalid/listings/X14230112"
-    );
-    expect(text).toContain(
-      "1178 Princess Avenue, London — MLS X14216938"
-    );
-    expect(text).toContain(
-      "https://demo.sigmatour.invalid/listings/X14216938"
-    );
-    expect(text).toContain("760 Strand Street, London — MLS X14204242");
-    expect(text).toContain(
-      "https://demo.sigmatour.invalid/listings/X14204242"
-    );
+    expect(text).toContain("760 Strand Street, London — MLS #X14204242");
+    expect(text).not.toMatch(/\.invalid/i);
+    expect(text).not.toMatch(/https?:\/\//i);
   });
 });

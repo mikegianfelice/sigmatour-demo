@@ -262,6 +262,63 @@ test.describe("SigmaTour buyer → agent workflow", () => {
     );
   });
 
+  test("deselecting priority home clears priority dropdown and default note", async ({
+    page,
+  }) => {
+    await page.getByTestId("property-card-salisbury").click();
+    await page.getByTestId("request-tour-button").click();
+    await expect(page.getByTestId("tour-preferences")).toBeVisible();
+
+    const priority = page.getByTestId("priority-property");
+    await expect(priority).toContainText(/No priority|priority/i);
+    await expect(priority).not.toContainText(/Salisbury/i);
+    await expect(page.getByTestId("instructions")).toHaveValue("");
+
+    await page.getByTestId("continue-feasibility").click();
+    await page.getByTestId("continue-review").click();
+    await expect(page.getByTestId("submit-review")).toContainText(
+      /No priority specified/i
+    );
+    await expect(page.getByTestId("submit-review")).not.toContainText(
+      /Salisbury is my favourite/i
+    );
+  });
+
+  test("manual Waiting on seller survives check availability & send", async ({
+    page,
+  }) => {
+    await page.getByTestId("request-tour-button").click();
+    await page.getByTestId("continue-feasibility").click();
+    await page.getByTestId("continue-review").click();
+    await page.getByTestId("submit-request").click();
+    await page.getByTestId("switch-to-agent").click();
+
+    await page.getByTestId("send-itinerary").click();
+    await expect(page.getByTestId("verify-princess")).toContainText(
+      /^Available$/i
+    );
+
+    await page.getByTestId("verify-princess").click();
+    await page.getByRole("option", { name: /^Awaiting check$/i }).click();
+    await page.getByTestId("waiting-seller-princess").click();
+    await expect(page.getByTestId("waiting-seller-princess")).toBeChecked();
+    await expect(page.getByTestId("agent-property-princess")).not.toContainText(
+      /Available within your window/i
+    );
+    await expect(page.getByTestId("agent-property-princess")).toContainText(
+      /Showing window:/i
+    );
+
+    await page.getByTestId("send-itinerary").click();
+    await expect(page.getByTestId("verify-princess")).toContainText(
+      /Awaiting check/i
+    );
+    await expect(page.getByTestId("waiting-seller-princess")).toBeChecked();
+    await expect(page.getByTestId("agent-property-princess")).not.toContainText(
+      /Available within your window/i
+    );
+  });
+
   test("HouseSigma agent path shows Requested agent in agent workspace", async ({
     page,
   }) => {
@@ -278,9 +335,11 @@ test.describe("SigmaTour buyer → agent workflow", () => {
     await page.getByTestId("submit-request").click();
 
     await page.getByTestId("switch-to-agent").click();
-    await expect(page.getByTestId("agent-requested-agent")).toContainText(
-      /Requested agent: Jordan Hale/i
-    );
+    const requested = page.getByTestId("agent-requested-agent");
+    await expect(requested).toContainText(/Jordan Hale/);
+    await expect(requested).not.toContainText(/Requested agent: Jordan Hale/i);
+    // Label once in the dt; value is the name only
+    await expect(requested.locator("dd")).toHaveText(/^\s*Jordan Hale\s*$/);
     await expect(page.getByTestId("agent-property-salisbury")).toContainText(
       /MLS# X14239566/
     );
@@ -307,13 +366,12 @@ test.describe("SigmaTour buyer → agent workflow", () => {
     await expect(page.getByTestId("submit-request")).toHaveCount(0);
     const plan = page.getByTestId("tour-plan-summary");
     await expect(plan).toContainText(/Salisbury/i);
-    await expect(plan).toContainText(/MLS X14239566/);
-    await expect(plan).toContainText(
-      /https:\/\/demo\.sigmatour\.invalid\/listings\/X14239566/
-    );
-    await expect(plan).toContainText(/MLS X14230112/);
-    await expect(plan).toContainText(/MLS X14216938/);
-    await expect(plan).toContainText(/MLS X14204242/);
+    await expect(plan).toContainText(/MLS #X14239566/);
+    await expect(plan).toContainText(/MLS #X14230112/);
+    await expect(plan).toContainText(/MLS #X14216938/);
+    await expect(plan).toContainText(/MLS #X14204242/);
+    await expect(plan).not.toContainText(/\.invalid/i);
+    await expect(plan).not.toContainText(/https?:\/\//i);
 
     await page.getByTestId("copy-tour-plan").click();
     await expect(page.getByTestId("copy-status")).toContainText(/Copied/i);

@@ -246,14 +246,15 @@ export function AgentWorkspace() {
             </div>
             <div>
               <dt className="text-muted-foreground">Preferred contact</dt>
-              <dd className="capitalize">{req.preferences.contactMethod}</dd>
+              <dd className="font-medium">
+                {req.preferences.contactMethod.charAt(0).toUpperCase() +
+                  req.preferences.contactMethod.slice(1)}
+              </dd>
             </div>
             {requestedAgent ? (
               <div data-testid="agent-requested-agent">
                 <dt className="text-muted-foreground">Requested agent</dt>
-                <dd className="font-medium">
-                  Requested agent: {requestedAgent.name}
-                </dd>
+                <dd className="font-medium">{requestedAgent.name}</dd>
               </div>
             ) : null}
           </dl>
@@ -358,8 +359,19 @@ export function AgentWorkspace() {
                       ? " · Buyer asked to schedule separately"
                       : ""}
                   </p>
-                  {stateRow.notes ? (
+                  {stateRow.verification === "available" && stateRow.notes ? (
                     <p className="text-xs text-muted-foreground">{stateRow.notes}</p>
+                  ) : null}
+                  {stateRow.verification === "unavailable" &&
+                  stateRow.notes &&
+                  !/Available within/i.test(stateRow.notes) ? (
+                    <p className="text-xs text-muted-foreground">{stateRow.notes}</p>
+                  ) : null}
+                  {stateRow.verification === "pending" &&
+                  stateRow.waitingOnSellerApproval ? (
+                    <p className="text-xs text-muted-foreground">
+                      Waiting on seller approval before a time can be set.
+                    </p>
                   ) : null}
                 </div>
 
@@ -382,12 +394,14 @@ export function AgentWorkspace() {
                           verification: "unavailable",
                           unavailableReason:
                             stateRow.unavailableReason ?? "seller_declined",
+                          notes: undefined,
                         });
                       } else {
                         agentSetPropertyState(id, {
                           verification: "pending",
                           waitingOnSellerApproval:
                             stateRow.waitingOnSellerApproval ?? false,
+                          notes: undefined,
                         });
                       }
                     }}

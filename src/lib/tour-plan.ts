@@ -38,14 +38,13 @@ export function buildTourPlanText(input: {
     !Number.isNaN(end) ? minutesToTimeLabel(end) : "?"
   }`;
 
-  const homes = included.flatMap((id) => {
+  const homes = included.map((id) => {
     const p = getProperty(id);
     const address = p ? `${p.address}, ${p.city}` : id;
-    const mls = p?.mls ? `MLS ${p.mls}` : "MLS unknown";
+    const mls = p?.mls ? `MLS #${p.mls}` : "MLS #unknown";
     const tag = separate.has(id) ? " (request separately)" : "";
-    const link = p?.listingUrl ?? "";
-    const head = `- ${address} — ${mls}${tag}`;
-    return link ? [head, `  ${link}`] : [head];
+    // Fictional demo listings — show MLS only (no placeholder .invalid URLs).
+    return `- ${address} — ${mls}${tag}`;
   });
 
   const order =

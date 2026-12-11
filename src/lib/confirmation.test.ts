@@ -301,6 +301,32 @@ describe("buildMockVerificationMap", () => {
     expect(map.salisbury?.verification).toBe("available");
   });
 
+  it("preserves manual Waiting on seller instead of flipping to Available", () => {
+    setShowingOverrides(ALL_COMPATIBLE_SHOWING_OVERRIDES);
+    const req = createTourRequestDraft({
+      selectedPropertyIds: ["salisbury", "princess"],
+      preferences: saturdayPrefs,
+      status: "under_review",
+      agentPropertyState: {
+        salisbury: {
+          verification: "available",
+          proposedStartMinutes: 10 * 60,
+        },
+        princess: {
+          verification: "pending",
+          waitingOnSellerApproval: true,
+          notes: "Available within your window (3:00 PM – 4:00 PM).",
+        },
+      },
+    });
+    const map = buildMockVerificationMap(req);
+    expect(map.princess?.verification).toBe("pending");
+    expect(map.princess?.waitingOnSellerApproval).toBe(true);
+    expect(map.princess?.notes).toMatch(/Waiting on seller/i);
+    expect(map.princess?.notes).not.toMatch(/Available within/i);
+    expect(map.salisbury?.verification).toBe("available");
+  });
+
   it("coerces Available Princess without a fitting slot to unavailable", () => {
     const req = createTourRequestDraft({
       selectedPropertyIds: ["princess"],

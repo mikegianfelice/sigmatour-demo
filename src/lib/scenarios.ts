@@ -10,6 +10,10 @@ import {
   setShowingOverrides,
 } from "./fixtures";
 import { getDefaultPreferredDate } from "./dates";
+import {
+  ALL_COMPATIBLE_INSTRUCTIONS,
+  GUIDED_DEFAULT_INSTRUCTIONS,
+} from "./selection-sync";
 
 export interface DemoScenario {
   id: string;
@@ -35,8 +39,7 @@ function applyConflictSaturday(): AppState {
       earliestTime: "10:00",
       latestTime: "16:00",
       priorityPropertyId: "salisbury",
-      instructions:
-        "I can see these homes Saturday between 10 and 4, but Salisbury is my favourite.",
+      instructions: GUIDED_DEFAULT_INSTRUCTIONS,
     },
     buyerStep: "preferences",
     demoScenario: "conflict_default",
@@ -70,8 +73,7 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
           earliestTime: "10:00",
           latestTime: "16:00",
           priorityPropertyId: "salisbury",
-          instructions:
-            "I can see all four homes Saturday between 10 and 4 — Salisbury first if possible.",
+          instructions: ALL_COMPATIBLE_INSTRUCTIONS,
         },
         buyerStep: "preferences",
         demoScenario: "all_compatible",
