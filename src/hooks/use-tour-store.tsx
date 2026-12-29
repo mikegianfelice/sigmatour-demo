@@ -159,9 +159,7 @@ export function TourStoreProvider({ children }: { children: ReactNode }) {
           ? s.selectedPropertyIds.filter((x) => x !== id)
           : [...s.selectedPropertyIds, id];
         const preferences = exists
-          ? preferencesAfterSelectionChange(s.preferences, selectedPropertyIds, [
-              id,
-            ])
+          ? preferencesAfterSelectionChange(s.preferences, selectedPropertyIds)
           : s.preferences;
         return {
           ...s,
@@ -182,11 +180,7 @@ export function TourStoreProvider({ children }: { children: ReactNode }) {
       update((s) => ({
         ...s,
         selectedPropertyIds: [],
-        preferences: preferencesAfterSelectionChange(
-          s.preferences,
-          [],
-          s.selectedPropertyIds
-        ),
+        preferences: preferencesAfterSelectionChange(s.preferences, []),
       })),
     [update]
   );

@@ -300,25 +300,32 @@ test.describe("SigmaTour buyer → agent workflow", () => {
     );
   });
 
-  test("deselecting priority home clears priority dropdown and default note", async ({
+  test("deselecting priority home clears priority but keeps custom instructions", async ({
     page,
   }) => {
-    await page.getByTestId("property-card-salisbury").click();
     await page.getByTestId("request-tour-button").click();
     await expect(page.getByTestId("tour-preferences")).toBeVisible();
+    await expect(page.getByTestId("instructions")).toHaveValue("");
+
+    await page.getByTestId("instructions").fill("Meet at Piccadilly first.");
+    await page.getByRole("button", { name: /Back to watched/i }).click();
+    await page.getByTestId("property-card-salisbury").click();
+    await page.getByTestId("request-tour-button").click();
 
     const priority = page.getByTestId("priority-property");
     await expect(priority).toContainText(/No priority|priority/i);
     await expect(priority).not.toContainText(/Salisbury/i);
-    await expect(page.getByTestId("instructions")).toHaveValue("");
+    await expect(page.getByTestId("instructions")).toHaveValue(
+      "Meet at Piccadilly first."
+    );
 
     await page.getByTestId("continue-feasibility").click();
     await page.getByTestId("continue-review").click();
     await expect(page.getByTestId("submit-review")).toContainText(
       /No priority specified/i
     );
-    await expect(page.getByTestId("submit-review")).not.toContainText(
-      /Salisbury is my favourite/i
+    await expect(page.getByTestId("submit-review")).toContainText(
+      /Meet at Piccadilly first/i
     );
   });
 
@@ -510,6 +517,99 @@ test.describe("SigmaTour buyer → agent workflow", () => {
     await expect(page.getByTestId("agent-workspace")).toHaveCount(0);
     await expect(page.getByTestId("request-tour-button")).toContainText(/\(4\)/);
     await expect(page.getByTestId("view-request-status")).toBeVisible();
+  });
+
+  test("additional instructions start empty and stay empty after reset and samples", async ({
+    page,
+  }) => {
+    await page.getByTestId("request-tour-button").click();
+    await expect(page.getByTestId("instructions")).toHaveValue("");
+
+    await page.getByTestId("reset-demo").click();
+    await page.getByTestId("request-tour-button").click();
+    await expect(page.getByTestId("instructions")).toHaveValue("");
+
+    await page.getByTestId("sample-scenario").click();
+    await page.getByRole("option", { name: /conflicts/i }).click();
+    await expect(page.getByTestId("tour-preferences")).toBeVisible();
+    await expect(page.getByTestId("instructions")).toHaveValue("");
+
+    await page.getByTestId("sample-scenario").click();
+    await page.getByRole("option", { name: /recommended/i }).click();
+    await expect(page.getByTestId("instructions")).toHaveValue("");
+  });
+
+  test("legacy prefilled instructions clear on load; custom notes survive reload and reach agent", async ({
+    page,
+  }) => {
+    // Persist a guided-like session with the old prefilled note (exact legacy string).
+    await page.evaluate(() => {
+      const existing = localStorage.getItem("sigmatour:v2");
+      const parsed = existing ? JSON.parse(existing) : {};
+      localStorage.setItem(
+        "sigmatour:v2",
+        JSON.stringify({
+          ...parsed,
+          view: "buyer",
+          buyerStep: "watchlist",
+          selectedPropertyIds: ["salisbury", "piccadilly", "princess", "strand"],
+          preferences: {
+            ...(parsed.preferences ?? {}),
+            preferredDate: parsed.preferences?.preferredDate ?? "2026-12-19",
+            alternativeDate: parsed.preferences?.alternativeDate ?? "2026-12-20",
+            earliestTime: "10:00",
+            latestTime: "16:00",
+            flexible: false,
+            priorityPropertyId: "salisbury",
+            contactMethod: "email",
+            workingWithAgent: false,
+            agentIsHouseSigma: null,
+            houseSigmaAgentId: null,
+            instructions:
+              "I can see these homes Saturday between 10 and 4, but Salisbury is my favourite.",
+          },
+          conflictResolutions: parsed.conflictResolutions ?? [],
+          tourRequest: null,
+          demoScenario: "default_all_fit",
+          showingOverrides: parsed.showingOverrides ?? {
+            princess: {
+              startMinutes: 15 * 60,
+              endMinutes: 16 * 60,
+              label: "3:00 PM – 4:00 PM",
+            },
+            strand: {
+              startMinutes: 13 * 60 + 30,
+              endMinutes: 15 * 60,
+              label: "1:30 PM – 3:00 PM",
+            },
+          },
+        })
+      );
+    });
+    await page.reload();
+    await expect(page.getByTestId("request-tour-button")).toBeEnabled();
+    await page.getByTestId("request-tour-button").click();
+    await expect(page.getByTestId("instructions")).toHaveValue("");
+
+    await page
+      .getByTestId("instructions")
+      .fill("Custom note for the agent — start west.");
+    await page.reload();
+    await page.getByTestId("request-tour-button").click();
+    await expect(page.getByTestId("instructions")).toHaveValue(
+      "Custom note for the agent — start west."
+    );
+
+    await page.getByTestId("continue-feasibility").click();
+    await page.getByTestId("continue-review").click();
+    await expect(page.getByTestId("submit-review")).toContainText(
+      /Custom note for the agent/i
+    );
+    await page.getByTestId("submit-request").click();
+    await page.getByTestId("switch-to-agent").click();
+    await expect(page.getByTestId("agent-workspace")).toContainText(
+      /Custom note for the agent/i
+    );
   });
 
   test("reload after submit can reopen status without duplicating the request", async ({

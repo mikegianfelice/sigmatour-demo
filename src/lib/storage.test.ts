@@ -5,6 +5,7 @@ import {
   setShowingOverrides,
 } from "./fixtures";
 import {
+  LEGACY_DEFAULT_INSTRUCTIONS,
   STORAGE_KEY,
   createGuidedDemoState,
   createTourRequestDraft,
@@ -57,7 +58,7 @@ describe("loadState", () => {
     delete (globalThis as any).window;
   });
 
-  it("returns the guided demo on first visit", () => {
+  it("returns the guided demo on first visit with empty instructions", () => {
     const state = loadState();
     expect(state.view).toBe("buyer");
     expect(state.buyerStep).toBe("watchlist");
@@ -67,7 +68,59 @@ describe("loadState", () => {
       "princess",
       "strand",
     ]);
+    expect(state.preferences.instructions).toBe("");
     expect(state.tourRequest).toBeNull();
+  });
+
+  it("clears a legacy default note on load without touching custom text", () => {
+    savePartial({
+      preferences: {
+        ...getDefaultPreferences(new Date("2026-12-08T12:00:00")),
+        preferredDate: "2026-12-12",
+        instructions: LEGACY_DEFAULT_INSTRUCTIONS[0],
+      },
+    });
+    expect(loadState().preferences.instructions).toBe("");
+
+    savePartial({
+      preferences: {
+        ...getDefaultPreferences(new Date("2026-12-08T12:00:00")),
+        preferredDate: "2026-12-12",
+        instructions: LEGACY_DEFAULT_INSTRUCTIONS[1],
+      },
+    });
+    expect(loadState().preferences.instructions).toBe("");
+
+    savePartial({
+      preferences: {
+        ...getDefaultPreferences(new Date("2026-12-08T12:00:00")),
+        preferredDate: "2026-12-12",
+        instructions: "Please meet at Salisbury first.",
+      },
+    });
+    expect(loadState().preferences.instructions).toBe(
+      "Please meet at Salisbury first."
+    );
+  });
+
+  it("clears a legacy note inside a saved tourRequest preferences", () => {
+    const prefs = {
+      ...getDefaultPreferences(new Date("2026-12-08T12:00:00")),
+      preferredDate: "2026-12-12",
+      instructions: LEGACY_DEFAULT_INSTRUCTIONS[0],
+    };
+    const tourRequest = {
+      ...createTourRequestDraft({
+        selectedPropertyIds: ["salisbury", "piccadilly"],
+        preferences: prefs,
+      }),
+      status: "requested" as const,
+    };
+    savePartial({ tourRequest, preferences: prefs });
+
+    const state = loadState();
+    expect(state.preferences.instructions).toBe("");
+    expect(state.tourRequest?.preferences.instructions).toBe("");
   });
 
   it("reopens on Watched when saved on preferences", () => {
