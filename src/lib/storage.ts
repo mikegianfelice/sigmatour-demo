@@ -6,7 +6,23 @@ import {
   setShowingOverrides,
 } from "./fixtures";
 import { refreshStaleTourDates } from "./dates";
-import { GUIDED_DEFAULT_INSTRUCTIONS } from "./selection-sync";
+
+/**
+ * Exact prefills from earlier demos. Cleared on load when saved text still
+ * matches one of these verbatim — never touch visitor-edited notes.
+ */
+export const LEGACY_DEFAULT_INSTRUCTIONS = [
+  "I can see these homes Saturday between 10 and 4, but Salisbury is my favourite.",
+  "I can see all four homes Saturday between 10 and 4 — Salisbury first if possible.",
+] as const;
+
+export function clearLegacyDefaultInstructions(instructions: string): string {
+  return (LEGACY_DEFAULT_INSTRUCTIONS as readonly string[]).includes(
+    instructions
+  )
+    ? ""
+    : instructions;
+}
 
 /** Map legacy verification enums into the three-state model. */
 export function normalizePropertyAgentState(
@@ -85,7 +101,6 @@ export function createGuidedDemoState(): AppState {
       earliestTime: "10:00",
       latestTime: "16:00",
       priorityPropertyId: "salisbury",
-      instructions: GUIDED_DEFAULT_INSTRUCTIONS,
     },
     demoScenario: "default_all_fit",
     showingOverrides: { ...ALL_COMPATIBLE_SHOWING_OVERRIDES },
@@ -105,6 +120,9 @@ export function loadState(): AppState {
     const preferences = refreshStaleTourDates({
       ...getDefaultPreferences(),
       ...parsed.preferences,
+      instructions: clearLegacyDefaultInstructions(
+        parsed.preferences?.instructions ?? ""
+      ),
     });
     const tourRequest = parsed.tourRequest
       ? {
@@ -113,12 +131,18 @@ export function loadState(): AppState {
             preferences: refreshStaleTourDates({
               ...getDefaultPreferences(),
               ...parsed.tourRequest.preferences,
+              instructions: clearLegacyDefaultInstructions(
+                parsed.tourRequest.preferences?.instructions ?? ""
+              ),
             }),
           }),
           ...parsed.tourRequest,
           preferences: refreshStaleTourDates({
             ...getDefaultPreferences(),
             ...parsed.tourRequest.preferences,
+            instructions: clearLegacyDefaultInstructions(
+              parsed.tourRequest.preferences?.instructions ?? ""
+            ),
           }),
           provisionalOrder: parsed.tourRequest.provisionalOrder ?? [],
           buyerChangeRequestNote:
