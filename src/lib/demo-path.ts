@@ -1,5 +1,6 @@
 import type { ItineraryStop, PropertyAgentState, TourRequest } from "./types";
-import { getProperty, TRAVEL_MINUTES } from "./fixtures";
+import { getProperty } from "./fixtures";
+import { travelMinutesBetween } from "./visit-map";
 import {
   canMarkAvailable,
   getValidStartSlots,
@@ -176,7 +177,7 @@ export function buildItineraryFromAvailability(
     const start = agentState[id].proposedStartMinutes!;
     const end = start + p.estimatedViewingMinutes;
     const travel =
-      lastId == null ? null : (TRAVEL_MINUTES[lastId]?.[id] ?? 15);
+      lastId == null ? null : travelMinutesBetween(lastId, id);
 
     stops.push({
       propertyId: id,

@@ -13,7 +13,8 @@ import {
   TYPICAL_SHOWING_END,
   TYPICAL_SHOWING_START,
 } from "./dates";
-import { getProperty, TRAVEL_MINUTES } from "./fixtures";
+import { getProperty } from "./fixtures";
+import { travelMinutesBetween } from "./visit-map";
 
 function windowsOverlap(
   prefStart: number,
@@ -111,7 +112,7 @@ function estimateTourMinutes(order: string[]): number {
     if (i > 0) {
       const prev = order[i - 1];
       const curr = order[i];
-      total += TRAVEL_MINUTES[prev]?.[curr] ?? 15;
+      total += travelMinutesBetween(prev, curr);
     }
   }
   return total;
@@ -363,8 +364,4 @@ export function evaluateFeasibility(
   };
 }
 
-/** Pure helper exported for unit tests — travel estimate between two stops. */
-export function travelMinutesBetween(fromId: string, toId: string): number {
-  if (fromId === toId) return 0;
-  return TRAVEL_MINUTES[fromId]?.[toId] ?? 15;
-}
+export { travelMinutesBetween } from "./visit-map";
