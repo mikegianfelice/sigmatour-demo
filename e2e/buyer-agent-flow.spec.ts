@@ -53,9 +53,37 @@ test.describe("SigmaTour buyer → agent workflow", () => {
       /compatible/i
     );
 
+    await expect(page.getByTestId("provisional-visit-order")).toBeVisible();
+    await expect(page.getByTestId("provisional-visit-order")).toContainText(
+      /Ordered by showing times/i
+    );
+    await expect(page.getByTestId("visit-order-map")).toBeVisible();
+    await expect(page.getByTestId("visit-pin-salisbury")).toHaveAttribute(
+      "data-stop",
+      "1"
+    );
+    await expect(page.getByTestId("visit-pin-piccadilly")).toHaveAttribute(
+      "data-stop",
+      "2"
+    );
+    await expect(page.getByTestId("visit-pin-strand")).toHaveAttribute(
+      "data-stop",
+      "3"
+    );
+    await expect(page.getByTestId("visit-pin-princess")).toHaveAttribute(
+      "data-stop",
+      "4"
+    );
+    await expect(page.getByTestId("visit-order-totals")).toContainText(
+      /15 min driving \+ 125 min viewing = 140 min/
+    );
+
     await page.getByTestId("continue-review").click();
     await expect(page.getByTestId("review-provisional-order")).toContainText(
       /Salisbury/i
+    );
+    await expect(page.getByTestId("review-provisional-order")).toContainText(
+      /ordered by showing times/i
     );
     await page.getByTestId("submit-request").click();
     await expect(page.getByTestId("request-status")).toBeVisible();
@@ -390,6 +418,62 @@ test.describe("SigmaTour buyer → agent workflow", () => {
     }
     await expect(page.getByTestId("agent-workspace")).toContainText(
       /No tour request yet/i
+    );
+  });
+
+  test("visit-order map pins follow selection and order; single home has no legs", async ({
+    page,
+  }, testInfo) => {
+    await page.getByTestId("request-tour-button").click();
+    await page.getByTestId("continue-feasibility").click();
+    await expect(page.getByTestId("visit-order-map")).toBeVisible();
+    await expect(page.getByTestId("provisional-order-sequence")).toContainText(
+      /Salisbury → Piccadilly → Strand → Princess/
+    );
+    await expect(page.getByTestId("visit-order-legs")).toContainText(
+      /Salisbury to Piccadilly: 4 min, 2\.0 km/
+    );
+    await expect(page.getByTestId("visit-order-legs")).toContainText(
+      /Strand to Princess: 8 min, 4\.3 km/
+    );
+    await expect(page.getByTestId("visit-order-caption")).toContainText(
+      /not the driving route/i
+    );
+    await expect(
+      page.getByRole("link", { name: /OpenStreetMap contributors/i })
+    ).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
+
+    const mapCard = page.getByTestId("provisional-visit-order");
+    const overflowX = await mapCard.evaluate((el) => {
+      const root = el.closest("section") ?? el;
+      return root.scrollWidth > root.clientWidth + 1;
+    });
+    expect(overflowX).toBe(false);
+
+    await page.screenshot({
+      path: `test-results/visit-map-${testInfo.project.name}.png`,
+      fullPage: false,
+    });
+    await mapCard.screenshot({
+      path: `/opt/cursor/artifacts/visit-order-map-${testInfo.project.name}.png`,
+    });
+
+    // Narrow to one home — pin only, no polyline legs
+    await page.getByRole("button", { name: /Back to preferences/i }).click();
+    await page.getByRole("button", { name: /Back to watched/i }).click();
+    await page.getByTestId("clear-selection").click();
+    await page.getByTestId("property-card-salisbury").click();
+    await page.getByTestId("request-tour-button").click();
+    await page.getByTestId("continue-feasibility").click();
+
+    await expect(page.getByTestId("visit-pin-salisbury")).toHaveAttribute(
+      "data-stop",
+      "1"
+    );
+    await expect(page.getByTestId("visit-pin-piccadilly")).toHaveCount(0);
+    await expect(page.getByTestId("visit-order-legs")).toHaveCount(0);
+    await expect(page.getByTestId("visit-order-totals")).toContainText(
+      /0 min driving \+ 30 min viewing = 30 min/
     );
   });
 });

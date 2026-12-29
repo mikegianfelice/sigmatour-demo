@@ -66,6 +66,10 @@ export interface Property {
   showingWindow: TimeWindow | null;
   showingNotes: string;
   estimatedViewingMinutes: number;
+  /** WGS84 latitude (house-level OpenStreetMap Nominatim match). */
+  latitude: number;
+  /** WGS84 longitude (house-level OpenStreetMap Nominatim match). */
+  longitude: number;
   active: boolean;
   fictionalDisclaimer: string;
 }

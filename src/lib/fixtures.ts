@@ -22,14 +22,25 @@ export function getShowingOverrides(): ShowingOverrides | null {
 }
 
 /**
- * Mock travel times between properties (minutes). Symmetric matrix keyed by property id.
- * Values are illustrative for London East G area — not real routing.
+ * Driving estimates between properties (minutes). Symmetric matrix keyed by property id.
+ * Source: OSRM on OpenStreetMap roads (no traffic), rounded and saved for this demo.
+ * These are offline estimates — nothing is fetched at runtime.
  */
 export const TRAVEL_MINUTES: Record<string, Record<string, number>> = {
-  salisbury: { piccadilly: 8, princess: 10, strand: 12 },
-  piccadilly: { salisbury: 8, princess: 7, strand: 9 },
-  princess: { salisbury: 10, piccadilly: 7, strand: 6 },
-  strand: { salisbury: 12, piccadilly: 9, princess: 6 },
+  salisbury: { piccadilly: 4, princess: 8, strand: 1 },
+  piccadilly: { salisbury: 4, princess: 5, strand: 3 },
+  princess: { salisbury: 8, piccadilly: 5, strand: 8 },
+  strand: { salisbury: 1, piccadilly: 3, princess: 8 },
+};
+
+/**
+ * Driving distances between properties (km). Same OSRM source as TRAVEL_MINUTES.
+ */
+export const TRAVEL_KM: Record<string, Record<string, number>> = {
+  salisbury: { piccadilly: 2.0, princess: 4.3, strand: 0.4 },
+  piccadilly: { salisbury: 2.0, princess: 2.7, strand: 1.6 },
+  princess: { salisbury: 4.3, piccadilly: 2.7, strand: 4.3 },
+  strand: { salisbury: 0.4, piccadilly: 1.6, princess: 4.3 },
 };
 
 export const CUSTOMER: Customer = {
@@ -65,6 +76,8 @@ export const PROPERTIES: Property[] = [
     },
     showingNotes: "Known morning showing window.",
     estimatedViewingMinutes: 30,
+    latitude: 43.0012518,
+    longitude: -81.2183681,
     active: true,
     fictionalDisclaimer: "Fictional listing data for SigmaTour prototype",
   },
@@ -94,6 +107,8 @@ export const PROPERTIES: Property[] = [
     },
     showingNotes: "Known early-afternoon showing window.",
     estimatedViewingMinutes: 35,
+    latitude: 42.9993985,
+    longitude: -81.2346254,
     active: true,
     fictionalDisclaimer: "Fictional listing data for SigmaTour prototype",
   },
@@ -123,6 +138,8 @@ export const PROPERTIES: Property[] = [
     },
     showingNotes: "Showings only after 5:00 PM.",
     estimatedViewingMinutes: 30,
+    latitude: 42.9989749,
+    longitude: -81.2125748,
     active: true,
     fictionalDisclaimer: "Fictional listing data for SigmaTour prototype",
   },
@@ -148,6 +165,8 @@ export const PROPERTIES: Property[] = [
     showingWindow: null,
     showingNotes: "Showing availability unknown — seller approval required.",
     estimatedViewingMinutes: 30,
+    latitude: 43.0020783,
+    longitude: -81.2207953,
     active: true,
     fictionalDisclaimer: "Fictional listing data for SigmaTour prototype",
   },

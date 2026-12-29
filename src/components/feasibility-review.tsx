@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { VisitOrderMap } from "@/components/visit-order-map";
 import { useTourStore } from "@/hooks/use-tour-store";
 import { getProperty } from "@/lib/fixtures";
 import { formatDisplayDate, minutesToTimeLabel, timeStringToMinutes } from "@/lib/dates";
@@ -185,17 +186,21 @@ export function FeasibilityReview() {
       </ul>
 
       {result.provisionalOrder.length > 0 ? (
-        <Alert className="mt-4 border-border">
-          <AlertTitle>Provisional visit order (not optimized)</AlertTitle>
-          <AlertDescription>
-            Suggested sequence for discussion only:{" "}
+        <div
+          className="mt-4 overflow-x-hidden rounded-xl border border-border bg-white p-4 property-card-shadow"
+          data-testid="provisional-visit-order"
+        >
+          <h2 className="font-semibold">Provisional visit order</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Ordered by showing times
+          </p>
+          <p className="mt-2 text-sm" data-testid="provisional-order-sequence">
             {result.provisionalOrder
               .map((id) => getProperty(id)?.shortName)
               .join(" → ")}
-            . Estimated ~{result.totalEstimatedMinutes} minutes including travel
-            between stops. This is not route optimization.
-          </AlertDescription>
-        </Alert>
+          </p>
+          <VisitOrderMap order={result.provisionalOrder} />
+        </div>
       ) : null}
 
       {result.issues

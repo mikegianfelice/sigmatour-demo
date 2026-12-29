@@ -233,7 +233,7 @@ export function SubmitReview() {
                 .join(" → ")}
               <span className="text-muted-foreground">
                 {" "}
-                (discussion only — not optimized)
+                (ordered by showing times)
               </span>
             </p>
           )}
