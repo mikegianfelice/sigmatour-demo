@@ -249,6 +249,7 @@ test.describe("SigmaTour buyer → agent workflow", () => {
     await expect(page.getByTestId("request-tour-button")).toBeDisabled();
 
     await page.getByTestId("reset-demo").click();
+    await expect(page.getByTestId("watched-properties")).toBeVisible();
     await expect(page.getByTestId("request-tour-button")).toBeEnabled();
     const stored = await page.evaluate(() =>
       localStorage.getItem("sigmatour:v2")
@@ -257,7 +258,16 @@ test.describe("SigmaTour buyer → agent workflow", () => {
       const parsed = JSON.parse(stored);
       expect(parsed.selectedPropertyIds?.length).toBeGreaterThan(0);
       expect(parsed.tourRequest).toBeNull();
+      expect(parsed.view).toBe("buyer");
+      expect(parsed.buyerStep).toBe("watchlist");
     }
+
+    // Reset from mid-flow also lands on Watched
+    await page.getByTestId("request-tour-button").click();
+    await expect(page.getByTestId("tour-preferences")).toBeVisible();
+    await page.getByTestId("reset-demo").click();
+    await expect(page.getByTestId("watched-properties")).toBeVisible();
+    await expect(page.getByTestId("tour-preferences")).toHaveCount(0);
   });
 
   test("duplicate submission is prevented", async ({ page }) => {
@@ -475,5 +485,73 @@ test.describe("SigmaTour buyer → agent workflow", () => {
     await expect(page.getByTestId("visit-order-totals")).toContainText(
       /0 min driving \+ 30 min viewing = 30 min/
     );
+  });
+
+  test("reload from Request a Tour or agent view lands on Watched with selections", async ({
+    page,
+  }) => {
+    await page.getByTestId("request-tour-button").click();
+    await expect(page.getByTestId("tour-preferences")).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByTestId("watched-properties")).toBeVisible();
+    await expect(page.getByTestId("request-tour-button")).toContainText(/\(4\)/);
+    await expect(page.getByTestId("tour-preferences")).toHaveCount(0);
+
+    await page.getByTestId("request-tour-button").click();
+    await page.getByTestId("continue-feasibility").click();
+    await page.getByTestId("continue-review").click();
+    await page.getByTestId("submit-request").click();
+    await page.getByTestId("switch-to-agent").click();
+    await expect(page.getByTestId("agent-workspace")).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByTestId("watched-properties")).toBeVisible();
+    await expect(page.getByTestId("agent-workspace")).toHaveCount(0);
+    await expect(page.getByTestId("request-tour-button")).toContainText(/\(4\)/);
+    await expect(page.getByTestId("view-request-status")).toBeVisible();
+  });
+
+  test("reload after submit can reopen status without duplicating the request", async ({
+    page,
+  }) => {
+    await page.getByTestId("request-tour-button").click();
+    await page.getByTestId("continue-feasibility").click();
+    await page.getByTestId("continue-review").click();
+    await page.getByTestId("submit-request").click();
+    await expect(page.getByTestId("request-status")).toBeVisible();
+
+    const requestId = await page.evaluate(() => {
+      const raw = localStorage.getItem("sigmatour:v2");
+      if (!raw) return null;
+      return JSON.parse(raw).tourRequest?.id ?? null;
+    });
+    expect(requestId).toBeTruthy();
+
+    await page.reload();
+    await expect(page.getByTestId("watched-properties")).toBeVisible();
+    await expect(page.getByTestId("view-request-status")).toBeVisible();
+
+    await page.getByTestId("view-request-status").click();
+    await expect(page.getByTestId("request-status")).toBeVisible();
+    await expect(page.getByTestId("request-status-badge")).toContainText(
+      /Requested/i
+    );
+
+    const after = await page.evaluate(() => {
+      const raw = localStorage.getItem("sigmatour:v2");
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return {
+        id: parsed.tourRequest?.id ?? null,
+        status: parsed.tourRequest?.status ?? null,
+      };
+    });
+    expect(after?.id).toBe(requestId);
+    expect(after?.status).toBe("requested");
+
+    await page.getByRole("button", { name: /Watched list/i }).click();
+    await expect(page.getByTestId("watched-properties")).toBeVisible();
+    await expect(page.getByTestId("view-request-status")).toBeVisible();
   });
 });
