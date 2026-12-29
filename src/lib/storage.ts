@@ -138,6 +138,9 @@ export function loadState(): AppState {
       preferences,
       showingOverrides: parsed.showingOverrides ?? null,
       tourRequest,
+      // Always reopen on the buyer's Watched page; keep the rest of the session.
+      view: "buyer",
+      buyerStep: "watchlist",
     };
     setShowingOverrides(state.showingOverrides);
     return state;

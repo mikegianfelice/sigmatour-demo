@@ -36,17 +36,31 @@ export function WatchedProperties() {
               ? `${count} home${count === 1 ? "" : "s"} selected — start with Request a Tour.`
               : "Select homes below, or use Select all, then Request a Tour."}
           </p>
-          <Button
-            type="button"
-            size="lg"
-            disabled={count === 0}
-            onClick={() => setBuyerStep("preferences")}
-            data-testid="request-tour-button"
-            className="shrink-0 bg-white text-base font-semibold text-hs-teal-dark shadow-md hover:bg-white/90 disabled:opacity-50"
-          >
-            <CalendarRange className="size-5" />
-            Request a Tour{count > 0 ? ` (${count})` : ""}
-          </Button>
+          <div className="flex shrink-0 flex-col gap-2 sm:items-end">
+            <Button
+              type="button"
+              size="lg"
+              disabled={count === 0}
+              onClick={() => setBuyerStep("preferences")}
+              data-testid="request-tour-button"
+              className="bg-white text-base font-semibold text-hs-teal-dark shadow-md hover:bg-white/90 disabled:opacity-50"
+            >
+              <CalendarRange className="size-5" />
+              Request a Tour{count > 0 ? ` (${count})` : ""}
+            </Button>
+            {state.tourRequest ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setBuyerStep("status")}
+                data-testid="view-request-status"
+                className="self-start text-white/95 underline-offset-4 hover:bg-white/10 hover:text-white hover:underline sm:self-end"
+              >
+                View request status
+              </Button>
+            ) : null}
+          </div>
         </div>
       </div>
 
